@@ -6,6 +6,19 @@ export class ScorePlayer {
   notes = [];
   duration = 0;
 
+  samples = new Map();
+  backing = [];
+
+  async loadPiano() {
+    const pitches = [36, 45, 48, 57, 60, 69, 72, 81, 84];
+    await Promise.allSettled(pitches.map(async pitch => {
+      const name = (pitch % 12 ? "A" : "C") + (Math.floor(pitch / 12) - 1);
+      const response = await fetch(import.meta.env.BASE_URL + name + ".mp3");
+      const buffer = await this.context.decodeAudioData(await response.arrayBuffer());
+      this.samples.set(pitch, buffer);
+    }));
+  }
+
   get playing() {
     return this.frame !== undefined;
   }
@@ -52,14 +65,16 @@ export class ScorePlayer {
     const start = this.position;
     this.originPosition = start;
     this.originTime = this.context.currentTime + 0.02;
-    this.pending = this.notes.filter(note => note.time < this.limit && note.time + note.duration > start);
+    const parts = this.ensemble ? [...this.notes, ...this.backing].sort((a, b) => a.time - b.time) : this.notes;
+    this.pending = parts.filter(note => note.time < this.limit && note.time + note.duration > start);
     this.next = 0;
     this.nextBeat = this.beats.findIndex(time => time >= start);
   }
 
   async play() {
     this.context ??= new AudioContext();
-    await this.context.resume();
+    this.loading ??= this.loadPiano();
+    await Promise.all([this.context.resume(), this.loading]);
     if (this.playing || !this.duration) return;
     this.restart();
     this.frame = requestAnimationFrame(this.tick);
@@ -97,21 +112,35 @@ export class ScorePlayer {
     const start = Math.max(requested, this.context.currentTime);
     const end = requested + (to - from) / this.speed;
     if (end <= start) return;
-    const oscillator = this.context.createOscillator();
     const gain = this.context.createGain();
-    oscillator.type = note.click ? "sine" : "triangle";
-    oscillator.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
+    let voice;
+    let level;
+    if (!note.click && this.samples.size && note.midi >= 28 && note.midi <= 96) {
+      const pitch = [...this.samples.keys()].reduce((best, key) =>
+        Math.abs(key - note.midi) < Math.abs(best - note.midi) ? key : best);
+      voice = this.context.createBufferSource();
+      voice.buffer = this.samples.get(pitch);
+      voice.playbackRate.value = 2 ** ((note.midi - pitch) / 12);
+      level = note.velocity * 0.85;
+    } else {
+      voice = this.context.createOscillator();
+      voice.type = note.click ? "sine" : "triangle";
+      voice.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
+      level = note.velocity * 0.095;
+    }
+    const release = note.click ? 0.04 : 0.52;
     gain.gain.setValueAtTime(0, start);
-    gain.gain.linearRampToValueAtTime(note.velocity * 0.095, Math.min(end, start + 0.01));
-    gain.gain.exponentialRampToValueAtTime(0.0001, end + 0.06);
-    oscillator.connect(gain).connect(this.context.destination);
-    this.voices.add(oscillator);
-    oscillator.onended = () => {
-      this.voices.delete(oscillator);
-      oscillator.disconnect();
+    gain.gain.linearRampToValueAtTime(level, Math.min(end, start + 0.004));
+    gain.gain.setValueAtTime(level, end);
+    gain.gain.linearRampToValueAtTime(0, end + release);
+    voice.connect(gain).connect(this.context.destination);
+    this.voices.add(voice);
+    voice.onended = () => {
+      this.voices.delete(voice);
+      voice.disconnect();
       gain.disconnect();
     };
-    oscillator.start(start);
-    oscillator.stop(end + 0.065);
+    voice.start(start);
+    voice.stop(end + release);
   }
 }

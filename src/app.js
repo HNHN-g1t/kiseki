@@ -51,6 +51,13 @@ function updatePlayer() {
   ui.seek.value = player.position;
   ui.elapsed.textContent = timeLabel(player.position);
   playhead?.update(player.position, player.playing);
+  const beat = player.beats?.findLastIndex(time => time <= player.position) ?? -1;
+  if (beat >= 0) {
+    const length = (player.beats[beat + 1] ?? player.duration) - player.beats[beat];
+    const phase = beat + (player.position - player.beats[beat]) / length;
+    const angle = player.playing ? 26 * Math.cos(Math.PI * phase) : 0;
+    byId("arm").style.transform = `rotate(${angle}deg)`;
+  }
   const time = Math.floor(player.position * 24);
   if (ui.player.hidden || !engine || time === highlightedTime) return;
   highlightedTime = time;
@@ -106,6 +113,60 @@ function renderLibrary() {
 }
 
 let verovioModule;
+function arrange(toolkit, source) {
+  const doc = new DOMParser().parseFromString(source, "application/xml");
+  doc.querySelectorAll("sb,pb").forEach(node => node.remove());
+  const count = Number(byId("bars").value);
+  doc.querySelectorAll("measure").forEach((measure, index) => {
+    if (index && index % count === 0) measure.before(doc.createElementNS(measure.namespaceURI, "sb"));
+  });
+  toolkit.setOptions({ inputFrom: "mei", breaks: "encoded", pageWidth: count * 415 + 80, lyricSize: 3.4 });
+  if (!toolkit.loadData(new XMLSerializer().serializeToString(doc))) throw new Error("改行できませんでした。");
+  return Array.from({ length: toolkit.getPageCount() }, (_, index) => {
+    const page = DOMPurify.sanitize(toolkit.renderToSVG(index + 1), {
+      USE_PROFILES: { svg: true }, ADD_TAGS: ["use"], RETURN_DOM_FRAGMENT: true
+    });
+    for (const text of page.querySelectorAll(".syl tspan")) {
+      if (text.children.length || text.textContent.trim() !== "ファ") continue;
+      const small = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+      small.setAttribute("font-size", "78%");
+      small.setAttribute("dx", "-0.25em");
+      small.textContent = "ァ";
+      text.replaceChildren("フ", small);
+    }
+    return page;
+  });
+}
+
+function canonBacking({ beats, duration, notes }, imitate) {
+  const bass = [48, 43, 45, 40, 41, 36, 41, 43];
+  const thirds = [64, 59, 60, 55, 57, 52, 57, 59];
+  const cadence = beats.length - 4;
+  const backing = beats.flatMap((time, index) => {
+    const chord = index >= cadence ? 0 : Math.floor(index / 2) % 8;
+    const end = beats[index + 1] ?? duration;
+    const parts = [{ midi: index % 2 ? thirds[chord] : bass[chord] + 7,
+      time, duration: end - time, velocity: 0.18 }];
+    if (index % 2 === 0) {
+      parts.push({ midi: bass[chord], time, duration: (beats[index + 2] ?? duration) - time, velocity: 0.32 });
+    }
+    return parts;
+  });
+  // The second violin enters one complete bass cycle after the first.
+  if (imitate) {
+    for (const note of notes) {
+      const time = note.time + beats[16];
+      if (time >= beats[cadence] - 0.001) break;
+      backing.push({ midi: note.midi, time, duration: note.duration, velocity: 0.23 });
+    }
+  }
+  return backing;
+}
+
+let layoutSource;
+let baseTempo = 88;
+player.ensemble = true;
+
 async function readScore(score) {
   if (imageTypes[score.type]) {
     try {
@@ -138,9 +199,8 @@ async function readScore(score) {
       : toolkit.loadData(await blob.text());
     const pageCount = toolkit.getPageCount();
     if (!loaded || !pageCount) throw new Error("MusicXMLの楽譜を読み込めませんでした。");
-    const pages = Array.from({ length: pageCount }, (_, index) => DOMPurify.sanitize(
-      toolkit.renderToSVG(index + 1), { USE_PROFILES: { svg: true }, ADD_TAGS: ["use"], RETURN_DOM_FRAGMENT: true }
-    ));
+    const source = toolkit.getMEI();
+    const pages = arrange(toolkit, source);
     const binary = Uint8Array.from(atob(toolkit.renderToMIDI()), character => character.charCodeAt(0));
     const midi = new Midi(binary);
     const notes = midi.tracks.flatMap(track => track.notes).sort((a, b) => a.time - b.time);
@@ -148,7 +208,7 @@ async function readScore(score) {
     for (let tick = 0; tick < midi.durationTicks; tick += midi.header.ppq) {
       beats.push(midi.header.ticksToSeconds(tick));
     }
-    return { toolkit, pages, notes, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
+    return { toolkit, source, pages, notes, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
   } catch (error) {
     toolkit.destroy();
     throw error;
@@ -209,6 +269,14 @@ async function showScore(score, prepared, message = "") {
       return;
     }
     engine = data.toolkit;
+    layoutSource = data.source;
+    baseTempo = Math.round(60 / (data.beats[1] || 0.5));
+    ui.speed.value = "1";
+    player.speed = 1;
+    byId("bpm").value = baseTempo;
+    const canon = ["canon", "variation"].includes(score.id);
+    byId("backing").hidden = !canon;
+    player.backing = canon ? canonBacking(data, score.id === "canon") : [];
     ui.sheet.replaceChildren(...data.pages);
     playhead = new SheetPlayhead(ui.sheet, data.timemap);
     ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
@@ -271,14 +339,43 @@ ui.play.onclick = async () => {
     }
   }
 };
-byId("metronome").onchange = event => {
-  player.metronome = event.target.checked;
+byId("metronome").onclick = event => {
+  player.metronome = !player.metronome;
+  event.currentTarget.setAttribute("aria-pressed", String(player.metronome));
+  byId("sound-state").textContent = player.metronome ? "音 ON" : "音 OFF";
   if (player.playing) player.seek(player.position);
+};
+byId("ensemble").onchange = event => {
+  player.ensemble = event.target.checked;
+  if (player.playing) player.seek(player.position);
+};
+byId("bpm").onchange = event => {
+  const bpm = Math.min(240, Math.max(30, Math.round(Number(event.target.value) || baseTempo)));
+  event.target.value = bpm;
+  player.speed = bpm / baseTempo;
+  ui.speed.value = String(player.speed);
+  if (!ui.speed.value) {
+    ui.speed.querySelector(".custom")?.remove();
+    const option = new Option(Math.round(player.speed * 100) + "%", String(player.speed), false, true);
+    option.className = "custom";
+    ui.speed.add(option);
+    option.selected = true;
+  }
+  player.seek(player.position);
+};
+byId("bars").onchange = () => {
+  if (!engine) return;
+  ui.sheet.replaceChildren(...arrange(engine, layoutSource));
+  engine.renderToMIDI();
+  playhead = new SheetPlayhead(ui.sheet, engine.renderToTimemap({ includeMeasures: true }));
+  highlightedTime = -1;
+  updatePlayer();
 };
 ui.reset.onclick = () => player.seek(player.getLoop()?.start ?? 0);
 ui.seek.oninput = () => player.seek(Number(ui.seek.value));
 ui.speed.onchange = () => {
   player.speed = Number(ui.speed.value);
+  byId("bpm").value = Math.round(baseTempo * player.speed);
   player.seek(player.position);
 };
 ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.checked);
