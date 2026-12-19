@@ -5,6 +5,7 @@ import DOMPurify from "dompurify";
 import { ScorePlayer } from "./audio.js";
 import { loadScores, saveScore, deleteScore } from "./storage.js";
 import { KeyboardGuide, SheetPlayhead } from "./guide.js";
+import { updateHand } from "./hand.js";
 import "./style.css";
 
 const { Midi } = midiPackage;
@@ -21,6 +22,18 @@ const ui = Object.fromEntries(
     .map(id => [id, byId(id)])
 );
 const repertoire = [
+  {"id": "scale", "name": "ドレミの指づかい", "detail": "右手の基礎練習"},
+  {"id": "birthday", "name": "ハッピーバースデー", "detail": "3拍子"},
+  {"id": "farewell", "name": "今日の日はさようなら", "detail": "練習用の抜粋"},
+  {"id": "roads", "name": "カントリーロード", "detail": "サビの練習"},
+  {"id": "castle", "name": "君をのせて", "detail": "冒頭の練習 · イ短調"},
+  {"id": "star", "name": "きらきら星", "detail": "4拍子"},
+  {"id": "frog", "name": "かえるの合唱", "detail": "4拍子"},
+  {"id": "mary", "name": "メリーさんのひつじ", "detail": "4拍子"},
+  {"id": "butterfly", "name": "ちょうちょう", "detail": "4拍子"},
+  {"id": "bird", "name": "むすんでひらいて", "detail": "4拍子"},
+  {"id": "london", "name": "ロンドン橋", "detail": "4拍子"},
+
   { id: "canon", name: "カノン", detail: "パッヘルベル · 主旋律（第3〜14小節）" },
   { id: "variation", name: "カノン・変奏", detail: "パッヘルベル · 第27〜30小節" },
   { id: "joy", name: "よろこびの歌", detail: "ベートーヴェン · 交響曲第9番より" }
@@ -62,6 +75,7 @@ function updatePlayer() {
   if (ui.player.hidden || !engine || time === highlightedTime) return;
   highlightedTime = time;
   keyboard.update(player.notes, player.position);
+  if (selected === "scale") updateHand(player.notes, player.position);
   for (const node of active) node.classList.remove("playing");
   const notes = engine.getElementsAtTime(Math.round(player.position * 1000)).notes;
   active = (notes ?? []).map(id => document.getElementById(id)).filter(node => ui.sheet.contains(node));
@@ -240,7 +254,7 @@ async function showScore(score, prepared, message = "") {
   ui.message.textContent = message;
   ui.title.textContent = score.name;
   ui.format.textContent = !score.file ? "メロディオン" : score.type === "pdf" ? "PDF" : imageTypes[score.type] ? "写真" : "MusicXML";
-  ui["piece-detail"].textContent = score.detail ? score.detail + " · ハ長調" : "";
+  ui["piece-detail"].textContent = score.detail ? score.detail + (score.id === "castle" ? "" : " · ハ長調") : "";
   renderLibrary();
   sheetMessage("楽譜を読み込み中…");
 
@@ -281,7 +295,8 @@ async function showScore(score, prepared, message = "") {
     playhead = new SheetPlayhead(ui.sheet, data.timemap);
     ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
     ui.guide.hidden = !data.duration;
-    keyboard.draw(60);
+    ui.guide.classList.toggle("lesson", score.id === "scale");
+    keyboard.draw(60, score.id === "scale" ? 1 : 2);
     bounds.start = 0;
     bounds.end = data.duration;
     ui.repeat.checked = false;

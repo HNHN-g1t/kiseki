@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fae7ee">
-  <title>きせき | 楽譜の練習室</title>
+  <title>Studio キセキ | 楽譜の練習室</title>
 </head>
 <body>
-  <header class="top"><div class="top-content"><div class="brand"><span aria-hidden="true">♫</span> きせき</div><label class="upload" for="file"><span aria-hidden="true">＋</span> 楽譜を追加</label><input id="file" type="file" accept=".musicxml,.xml,.mxl,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="formats"><small hidden id="formats">MusicXML / PDF / 写真</small></div></header>
+  <header class="top"><div class="top-content"><div class="brand"><span aria-hidden="true">♫</span> Studio キセキ</div><label class="upload" for="file"><span aria-hidden="true">＋</span> 楽譜を追加</label><input id="file" type="file" accept=".musicxml,.xml,.mxl,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="formats"><small hidden id="formats">MusicXML / PDF / 写真</small></div></header>
   <main>
     <div id="message" role="status" aria-live="polite"></div>
     <div class="layout">
@@ -45,6 +45,8 @@
           </div>
           <div class="guide-heading"><output id="solfege" aria-label="いまの音">—</output></div>
           <div id="keyboard" class="keyboard" role="img" aria-label="再生に合わせて光る鍵盤"></div>
+          <div id="hand-zone"><div id="hand" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div></div>
+          <div id="cue"></div>
         </div>
         <div id="sheet" class="sheet" aria-label="楽譜"></div>
       </section>

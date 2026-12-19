@@ -8,13 +8,13 @@ export class KeyboardGuide {
     this.keys = new Map();
   }
 
-  draw(first) {
+  draw(first, octaves = 2) {
     this.first = first;
     this.keys.clear();
     this.keyboard.replaceChildren();
-    this.keyboard.style.setProperty("--white", "calc(100% / 15)");
+    this.keyboard.style.setProperty("--white", `calc(100% / ${octaves * 7 + 1})`);
     let whiteIndex = 0;
-    for (let pitch = first; pitch <= first + 24; pitch++) {
+    for (let pitch = first; pitch <= first + octaves * 12; pitch++) {
       const black = blackKeys.has(pitch % 12);
       const key = document.createElement("span");
       key.className = black ? "key black" : "key white";
