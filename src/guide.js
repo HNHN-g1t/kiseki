@@ -1,0 +1,91 @@
+const labels = ["ド", "ド♯", "レ", "レ♯", "ミ", "ファ", "ファ♯", "ソ", "ソ♯", "ラ", "ラ♯", "シ"];
+const blackKeys = new Set([1, 3, 6, 8, 10]);
+
+export class KeyboardGuide {
+  constructor(keyboard, solfege) {
+    this.keyboard = keyboard;
+    this.solfege = solfege;
+    this.keys = new Map();
+  }
+
+  draw(first) {
+    this.first = first;
+    this.keys.clear();
+    this.keyboard.replaceChildren();
+    this.keyboard.style.setProperty("--white", "calc(100% / 15)");
+    let whiteIndex = 0;
+    for (let pitch = first; pitch <= first + 24; pitch++) {
+      const black = blackKeys.has(pitch % 12);
+      const key = document.createElement("span");
+      key.className = black ? "key black" : "key white";
+      key.setAttribute("aria-hidden", "true");
+      if (black) key.style.setProperty("--left", `calc(var(--white) * ${whiteIndex})`);
+      else {
+        key.textContent = labels[pitch % 12];
+        whiteIndex++;
+      }
+      this.keys.set(pitch, key);
+      this.keyboard.append(key);
+    }
+  }
+
+  update(notes, time) {
+    const pitches = [...new Set(notes.filter(note =>
+      note.time <= time && note.time + note.duration > time
+    ).map(note => note.midi))].sort((a, b) => a - b);
+    if (this.first === undefined || pitches.some(pitch => pitch < this.first || pitch > this.first + 24)) {
+      this.draw(Math.floor((pitches[0] ?? 60) / 12) * 12);
+    }
+    for (const [pitch, key] of this.keys) key.classList.toggle("lit", pitches.includes(pitch));
+    const text = pitches.map(pitch => labels[pitch % 12]).join("・") || "—";
+    if (this.solfege.value !== text) this.solfege.value = text;
+  }
+}
+
+export class SheetPlayhead {
+  constructor(sheet, timemap) {
+    this.sheet = sheet;
+    this.bar = document.createElement("div");
+    this.bar.className = "playhead";
+    this.bar.setAttribute("aria-hidden", "true");
+    sheet.append(this.bar);
+    this.anchors = timemap.flatMap(entry => {
+      const anchor = [...(entry.on ?? []), ...(entry.restsOn ?? []), entry.measureOn]
+        .map(id => document.getElementById(id))
+        .find(node => sheet.contains(node));
+      const system = anchor?.closest(".system");
+      return system ? [{ time: entry.tstamp / 1000, anchor, system }] : [];
+    });
+  }
+
+  update(time, playing) {
+    let low = 0;
+    let high = this.anchors.length;
+    while (low < high) {
+      const middle = (low + high) >>> 1;
+      if (this.anchors[middle].time <= time + 0.0005) low = middle + 1;
+      else high = middle;
+    }
+    const from = this.anchors[Math.max(low - 1, 0)];
+    const to = this.anchors[low];
+    this.bar.hidden = !from;
+    if (!from) return;
+    const sheet = this.sheet.getBoundingClientRect();
+    const line = from.system.getBoundingClientRect();
+    const staffNodes = [...from.system.querySelectorAll(".staff")];
+    const firstStaff = staffNodes[0]?.getBoundingClientRect() ?? line;
+    const lastStaff = staffNodes.at(-1)?.getBoundingClientRect() ?? line;
+    const left = from.anchor.getBoundingClientRect().left;
+    const right = to?.system === from.system ? to.anchor.getBoundingClientRect().left : line.right;
+    const progress = to && to.time > from.time
+      ? Math.max(0, Math.min(1, (time - from.time) / (to.time - from.time)))
+      : 0;
+    this.bar.style.left = `${left + (Math.max(left, right) - left) * progress - sheet.left}px`;
+    this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
+    this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
+    if (playing && this.system && this.system !== from.system && (line.bottom > innerHeight || line.top < 0)) {
+      from.system.scrollIntoView({ block: "nearest" });
+    }
+    this.system = from.system;
+  }
+}

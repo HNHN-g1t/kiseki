@@ -1,0 +1,298 @@
+import createVerovio from "verovio/wasm";
+import { VerovioToolkit } from "verovio/esm";
+import midiPackage from "@tonejs/midi";
+import DOMPurify from "dompurify";
+import { ScorePlayer } from "./audio.js";
+import { loadScores, saveScore, deleteScore } from "./storage.js";
+import { KeyboardGuide, SheetPlayhead } from "./guide.js";
+import "./style.css";
+
+const { Midi } = midiPackage;
+DOMPurify.addHook("uponSanitizeAttribute", (node, attribute) => {
+  if (node.localName === "use" && ["href", "xlink:href"].includes(attribute.attrName)) {
+    attribute.keepAttr = /^#[\w.-]+$/.test(attribute.attrValue);
+  }
+});
+const byId = id => document.getElementById(id);
+const ui = Object.fromEntries(
+  ["file", "message", "library", "title", "format", "player", "sheet", "play", "reset",
+    "speed", "seek", "elapsed", "total", "repeat", "start", "end", "open-pdf",
+    "piece-detail", "chords-label", "chords", "guide", "solfege", "keyboard"]
+    .map(id => [id, byId(id)])
+);
+const sample = { id: "sample", name: "カノン", type: "musicxml" };
+let scores = [sample];
+let selected = sample.id;
+let selection = 0;
+let engine;
+let playhead;
+const keyboard = new KeyboardGuide(ui.keyboard, ui.solfege);
+const imageTypes = { jpg: "image/jpeg", jpeg: "image/jpeg", png: "image/png", webp: "image/webp" };
+let pdfUrl;
+let active = [];
+let highlightedTime = -1;
+const player = new ScorePlayer();
+const bounds = { start: 0, end: 0 };
+player.getLoop = () => ui.repeat.checked ? bounds : null;
+player.onUpdate = updatePlayer;
+
+const timeLabel = seconds => {
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
+};
+
+function updatePlayer() {
+  ui.play.textContent = player.playing ? "Ⅱ 一時停止" : "▶ 再生";
+  ui.seek.value = player.position;
+  ui.elapsed.textContent = timeLabel(player.position);
+  playhead?.update(player.position, player.playing);
+  const time = Math.floor(player.position * 24);
+  if (ui.player.hidden || !engine || time === highlightedTime) return;
+  highlightedTime = time;
+  keyboard.update(player.notes, player.position);
+  for (const node of active) node.classList.remove("playing");
+  const notes = engine.getElementsAtTime(Math.round(player.position * 1000)).notes;
+  active = (notes ?? []).map(id => document.getElementById(id)).filter(node => ui.sheet.contains(node));
+  for (const node of active) node.classList.add("playing");
+}
+
+function updateBounds() {
+  ui.start.querySelector("span").textContent = timeLabel(bounds.start);
+  ui.end.querySelector("span").textContent = timeLabel(bounds.end);
+}
+
+function renderLibrary() {
+  ui.library.replaceChildren();
+  for (const score of scores) {
+    const row = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "track";
+    button.setAttribute("aria-current", String(score.id === selected));
+    const icon = document.createElement("i");
+    icon.setAttribute("aria-hidden", "true");
+    icon.textContent = score.type === "pdf" || imageTypes[score.type] ? "▤" : "♪";
+    const name = document.createElement("span");
+    name.textContent = score.name;
+    button.append(icon, name);
+    button.onclick = () => showScore(score);
+    row.append(button);
+    if (score.id !== sample.id) {
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "remove";
+      remove.textContent = "×";
+      remove.setAttribute("aria-label", score.name + "を削除");
+      remove.onclick = async () => {
+        if (!confirm(`「${score.name}」を楽譜棚から削除しますか？`)) return;
+        try {
+          await deleteScore(score.id);
+          scores = scores.filter(item => item.id !== score.id);
+          if (selected === score.id) void showScore(sample);
+          else renderLibrary();
+        } catch {
+          ui.message.textContent = "楽譜を削除できませんでした。";
+        }
+      };
+      row.append(remove);
+    }
+    ui.library.append(row);
+  }
+}
+
+let verovioModule;
+async function readScore(score) {
+  if (imageTypes[score.type]) {
+    try {
+      const image = await createImageBitmap(score.file);
+      image.close();
+      return {};
+    } catch {
+      throw new Error("写真を読み込めませんでした。JPEG、PNG、WebPの画像を選んでください。");
+    }
+  }
+  if (score.type === "pdf") {
+    const signature = await score.file.slice(0, 5).text();
+    if (signature !== "%PDF-") throw new Error("PDFファイルを読み込めませんでした。");
+    return {};
+  }
+
+  const blob = score.file ?? await fetch(import.meta.env.BASE_URL + "canon.musicxml").then(response => {
+    if (!response.ok) throw new Error("サンプル楽譜を読み込めませんでした。");
+    return response.blob();
+  });
+  verovioModule ??= createVerovio();
+  const toolkit = new VerovioToolkit(await verovioModule);
+  try {
+    toolkit.setOptions({
+      inputFrom: "musicxml", adjustPageHeight: true, pageWidth: 1100,
+      scale: 45, svgViewBox: true, header: "none", footer: "none", breaks: "auto"
+    });
+    const loaded = score.type === "mxl"
+      ? toolkit.loadZipDataBuffer(await blob.arrayBuffer())
+      : toolkit.loadData(await blob.text());
+    const pageCount = toolkit.getPageCount();
+    if (!loaded || !pageCount) throw new Error("MusicXMLの楽譜を読み込めませんでした。");
+    const pages = Array.from({ length: pageCount }, (_, index) => DOMPurify.sanitize(
+      toolkit.renderToSVG(index + 1), { USE_PROFILES: { svg: true }, ADD_TAGS: ["use"], RETURN_DOM_FRAGMENT: true }
+    ));
+    const binary = Uint8Array.from(atob(toolkit.renderToMIDI()), character => character.charCodeAt(0));
+    const midi = new Midi(binary);
+    const notes = midi.tracks.flatMap(track => track.notes).sort((a, b) => a.time - b.time);
+    return { toolkit, pages, notes, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
+  } catch (error) {
+    toolkit.destroy();
+    throw error;
+  }
+}
+
+function sheetMessage(text) {
+  const paragraph = document.createElement("p");
+  paragraph.textContent = text;
+  ui.sheet.replaceChildren(paragraph);
+}
+
+async function showScore(score, prepared, message = "") {
+  const request = ++selection;
+  ui.player.hidden = true;
+  ui.guide.hidden = true;
+  ui["chords-label"].hidden = true;
+  playhead = undefined;
+  player.setScore([], 0);
+  engine?.destroy();
+  engine = undefined;
+  highlightedTime = -1;
+  active = [];
+  if (pdfUrl) URL.revokeObjectURL(pdfUrl);
+  pdfUrl = undefined;
+  ui["open-pdf"].hidden = true;
+  ui["open-pdf"].removeAttribute("href");
+  selected = score.id;
+  ui.message.textContent = message;
+  ui.title.textContent = score.name;
+  ui.format.textContent = score.id === sample.id ? "メロディオン" : score.type === "pdf" ? "PDF" : imageTypes[score.type] ? "写真" : "MusicXML";
+  ui["piece-detail"].textContent = score.id === sample.id ? "パッヘルベル · やさしいハ長調" : "";
+  renderLibrary();
+  sheetMessage("楽譜を読み込み中…");
+
+  try {
+    const data = prepared ?? await readScore(score);
+    if (request !== selection) {
+      data.toolkit?.destroy();
+      return;
+    }
+    if (imageTypes[score.type]) {
+      pdfUrl = URL.createObjectURL(score.file.slice(0, score.file.size, imageTypes[score.type]));
+      const image = document.createElement("img");
+      image.alt = score.name;
+      image.src = pdfUrl;
+      ui.sheet.replaceChildren(image);
+      return;
+    }
+    if (score.type === "pdf") {
+      pdfUrl = URL.createObjectURL(score.file);
+      const frame = document.createElement("iframe");
+      frame.title = score.name;
+      frame.src = pdfUrl;
+      ui.sheet.replaceChildren(frame);
+      ui["open-pdf"].href = pdfUrl;
+      ui["open-pdf"].hidden = false;
+      return;
+    }
+    engine = data.toolkit;
+    ui.sheet.replaceChildren(...data.pages);
+    playhead = new SheetPlayhead(ui.sheet, data.timemap);
+    ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
+    ui.guide.hidden = !data.duration;
+    keyboard.draw(60);
+    bounds.start = 0;
+    bounds.end = data.duration;
+    ui.repeat.checked = false;
+    ui.seek.max = data.duration;
+    ui.total.textContent = timeLabel(data.duration);
+    updateBounds();
+    ui.player.hidden = !data.duration;
+    player.setScore(data.notes, data.duration);
+    if (!data.duration) ui.message.textContent = "この楽譜には再生できる音符がありません。";
+  } catch (error) {
+    if (request === selection) {
+      sheetMessage("楽譜を表示できませんでした。");
+      ui.message.textContent = error.message;
+    }
+  }
+}
+
+ui.file.onchange = async () => {
+  const file = ui.file.files[0];
+  ui.file.value = "";
+  if (!file) return;
+  const type = file.name.split(".").pop().toLowerCase();
+  if (!["musicxml", "xml", "mxl", "pdf", ...Object.keys(imageTypes)].includes(type) || file.size > 15 * 1024 * 1024) {
+    ui.message.textContent = "15 MB以下の MusicXML、MXL、PDF、JPEG、PNG、WebP を選んでください。";
+    return;
+  }
+  ui.file.disabled = true;
+  ui.message.textContent = "楽譜を確認しています…";
+  const score = {
+    id: crypto.randomUUID(), name: file.name.replace(/\.[^.]+$/, ""), type, file, added: Date.now()
+  };
+  let data;
+  try {
+    data = await readScore(score);
+    await saveScore(score);
+    scores.push(score);
+    await showScore(score, data, "楽譜を追加しました。");
+  } catch (error) {
+    data?.toolkit?.destroy();
+    ui.message.textContent = data ? "ブラウザに楽譜を保存できませんでした。" : error.message;
+  } finally {
+    ui.file.disabled = false;
+  }
+};
+
+ui.play.onclick = async () => {
+  if (player.playing) player.pause();
+  else {
+    try {
+      await player.play();
+      updatePlayer();
+    } catch {
+      ui.message.textContent = "音声を再生できませんでした。";
+    }
+  }
+};
+ui.reset.onclick = () => player.seek(player.getLoop()?.start ?? 0);
+ui.seek.oninput = () => player.seek(Number(ui.seek.value));
+ui.speed.onchange = () => {
+  player.speed = Number(ui.speed.value);
+  player.seek(player.position);
+};
+ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.checked);
+window.addEventListener("resize", () => playhead?.update(player.position, false));
+ui.repeat.onchange = () => player.seek(player.position);
+ui.start.onclick = () => setBound("start");
+ui.end.onclick = () => setBound("end");
+
+function setBound(which) {
+  const position = player.position;
+  const length = which === "start" ? bounds.end - position : position - bounds.start;
+  if (length < 0.1) {
+    ui.message.textContent = "開始と終了の間を0.1秒以上空けてください。";
+    return;
+  }
+  bounds[which] = position;
+  ui.message.textContent = "";
+  updateBounds();
+  player.seek(position);
+}
+
+const savedScores = loadScores().then(items => {
+  scores = [sample, ...items.sort((a, b) => a.added - b.added)];
+  renderLibrary();
+}).catch(() => {
+  ui.message.textContent = "このブラウザでは楽譜棚の保存を利用できません。";
+});
+ui.file.disabled = true;
+void Promise.all([savedScores, showScore(sample)]).finally(() => {
+  ui.file.disabled = false;
+});

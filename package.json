@@ -1,0 +1,17 @@
+{
+  "name": "kiseki-practice",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build --base=./"
+  },
+  "dependencies": {
+    "@tonejs/midi": "^2.0.28",
+    "dompurify": "^3.5.1",
+    "verovio": "^6.4.1"
+  },
+  "devDependencies": {
+    "vite": "^8.4.4"
+  }
+}
