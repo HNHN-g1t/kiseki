@@ -121,3 +121,9 @@ h1 { font-family: "Hiragino Maru Gothic ProN", "Yu Gothic", system-ui, sans-seri
 
 .sheet img { display: block; width: auto; max-width: 100%; height: auto; margin: auto; }
 .sheet > svg { max-width: 690px; margin-inline: auto; }
+.sheet .syl text, .sheet .syl tspan { font-family: "Yu Gothic", sans-serif; fill: #803660; font-weight: 650; }
+footer { margin-top: 20px; font-size: 12px; color: var(--muted); }
+footer a { color: inherit; }
+.workspace { overflow: clip; }
+.guide { position: sticky; top: 0; z-index: 2; }
+.sheet .system { scroll-margin-top: 132px; }

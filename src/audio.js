@@ -10,7 +10,8 @@ export class ScorePlayer {
     return this.frame !== undefined;
   }
 
-  setScore(notes, duration) {
+  setScore(notes, duration, beats = []) {
+    this.beats = beats;
     this.pause();
     this.position = 0;
     this.notes = notes;
@@ -53,6 +54,7 @@ export class ScorePlayer {
     this.originTime = this.context.currentTime + 0.02;
     this.pending = this.notes.filter(note => note.time < this.limit && note.time + note.duration > start);
     this.next = 0;
+    this.nextBeat = this.beats.findIndex(time => time >= start);
   }
 
   async play() {
@@ -75,6 +77,12 @@ export class ScorePlayer {
       this.restart();
     }
     const ahead = this.position + 0.12 * this.speed;
+    while (this.metronome && this.nextBeat >= 0 && this.beats[this.nextBeat] <= ahead) {
+      const time = this.beats[this.nextBeat++];
+      if (time < this.limit) {
+        this.sound({ time, midi: 96, duration: 0.025 * this.speed, velocity: 0.85, click: true });
+      }
+    }
     while (this.next < this.pending.length && this.pending[this.next].time <= ahead) {
       this.sound(this.pending[this.next++]);
     }
@@ -91,7 +99,7 @@ export class ScorePlayer {
     if (end <= start) return;
     const oscillator = this.context.createOscillator();
     const gain = this.context.createGain();
-    oscillator.type = "triangle";
+    oscillator.type = note.click ? "sine" : "triangle";
     oscillator.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(note.velocity * 0.095, Math.min(end, start + 0.01));

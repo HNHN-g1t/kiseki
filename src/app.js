@@ -20,8 +20,13 @@ const ui = Object.fromEntries(
     "piece-detail", "chords-label", "chords", "guide", "solfege", "keyboard"]
     .map(id => [id, byId(id)])
 );
-const sample = { id: "sample", name: "カノン", type: "musicxml" };
-let scores = [sample];
+const repertoire = [
+  { id: "canon", name: "カノン", detail: "パッヘルベル · 主旋律（第3〜14小節）" },
+  { id: "variation", name: "カノン・変奏", detail: "パッヘルベル · 第27〜30小節" },
+  { id: "joy", name: "よろこびの歌", detail: "ベートーヴェン · 交響曲第9番より" }
+];
+const sample = repertoire[0];
+let scores = [...repertoire];
 let selected = sample.id;
 let selection = 0;
 let engine;
@@ -77,7 +82,7 @@ function renderLibrary() {
     button.append(icon, name);
     button.onclick = () => showScore(score);
     row.append(button);
-    if (score.id !== sample.id) {
+    if (score.file) {
       const remove = document.createElement("button");
       remove.type = "button";
       remove.className = "remove";
@@ -117,7 +122,7 @@ async function readScore(score) {
     return {};
   }
 
-  const blob = score.file ?? await fetch(import.meta.env.BASE_URL + "canon.musicxml").then(response => {
+  const blob = score.file ?? await fetch(import.meta.env.BASE_URL + score.id + ".musicxml").then(response => {
     if (!response.ok) throw new Error("サンプル楽譜を読み込めませんでした。");
     return response.blob();
   });
@@ -125,7 +130,7 @@ async function readScore(score) {
   const toolkit = new VerovioToolkit(await verovioModule);
   try {
     toolkit.setOptions({
-      inputFrom: "musicxml", adjustPageHeight: true, pageWidth: 1100,
+      inputFrom: "musicxml", adjustPageHeight: true, pageWidth: score.file ? 1100 : 850, lyricSize: 4.5,
       scale: 45, svgViewBox: true, header: "none", footer: "none", breaks: "auto"
     });
     const loaded = score.type === "mxl"
@@ -139,7 +144,11 @@ async function readScore(score) {
     const binary = Uint8Array.from(atob(toolkit.renderToMIDI()), character => character.charCodeAt(0));
     const midi = new Midi(binary);
     const notes = midi.tracks.flatMap(track => track.notes).sort((a, b) => a.time - b.time);
-    return { toolkit, pages, notes, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
+    const beats = [];
+    for (let tick = 0; tick < midi.durationTicks; tick += midi.header.ppq) {
+      beats.push(midi.header.ticksToSeconds(tick));
+    }
+    return { toolkit, pages, notes, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
   } catch (error) {
     toolkit.destroy();
     throw error;
@@ -170,8 +179,8 @@ async function showScore(score, prepared, message = "") {
   selected = score.id;
   ui.message.textContent = message;
   ui.title.textContent = score.name;
-  ui.format.textContent = score.id === sample.id ? "メロディオン" : score.type === "pdf" ? "PDF" : imageTypes[score.type] ? "写真" : "MusicXML";
-  ui["piece-detail"].textContent = score.id === sample.id ? "パッヘルベル · やさしいハ長調" : "";
+  ui.format.textContent = !score.file ? "メロディオン" : score.type === "pdf" ? "PDF" : imageTypes[score.type] ? "写真" : "MusicXML";
+  ui["piece-detail"].textContent = score.detail ? score.detail + " · ハ長調" : "";
   renderLibrary();
   sheetMessage("楽譜を読み込み中…");
 
@@ -212,7 +221,7 @@ async function showScore(score, prepared, message = "") {
     ui.total.textContent = timeLabel(data.duration);
     updateBounds();
     ui.player.hidden = !data.duration;
-    player.setScore(data.notes, data.duration);
+    player.setScore(data.notes, data.duration, data.beats);
     if (!data.duration) ui.message.textContent = "この楽譜には再生できる音符がありません。";
   } catch (error) {
     if (request === selection) {
@@ -255,11 +264,16 @@ ui.play.onclick = async () => {
   else {
     try {
       await player.play();
+      playhead?.reveal();
       updatePlayer();
     } catch {
       ui.message.textContent = "音声を再生できませんでした。";
     }
   }
+};
+byId("metronome").onchange = event => {
+  player.metronome = event.target.checked;
+  if (player.playing) player.seek(player.position);
 };
 ui.reset.onclick = () => player.seek(player.getLoop()?.start ?? 0);
 ui.seek.oninput = () => player.seek(Number(ui.seek.value));
@@ -287,7 +301,7 @@ function setBound(which) {
 }
 
 const savedScores = loadScores().then(items => {
-  scores = [sample, ...items.sort((a, b) => a.added - b.added)];
+  scores = [...repertoire, ...items.sort((a, b) => a.added - b.added)];
   renderLibrary();
 }).catch(() => {
   ui.message.textContent = "このブラウザでは楽譜棚の保存を利用できません。";

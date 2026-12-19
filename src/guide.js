@@ -58,6 +58,10 @@ export class SheetPlayhead {
     });
   }
 
+  reveal() {
+    this.system?.scrollIntoView({ block: "nearest" });
+  }
+
   update(time, playing) {
     let low = 0;
     let high = this.anchors.length;
@@ -83,7 +87,7 @@ export class SheetPlayhead {
     this.bar.style.left = `${left + (Math.max(left, right) - left) * progress - sheet.left}px`;
     this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
     this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
-    if (playing && this.system && this.system !== from.system && (line.bottom > innerHeight || line.top < 0)) {
+    if (playing && this.system && this.system !== from.system && (line.bottom > innerHeight || line.top < 132)) {
       from.system.scrollIntoView({ block: "nearest" });
     }
     this.system = from.system;
