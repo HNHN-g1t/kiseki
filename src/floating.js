@@ -1,3 +1,16 @@
+const dock = document.getElementById("dock");
+const desktop = matchMedia("(min-width: 960px)");
+
+function placeDock(right) {
+  document.body.classList.toggle("dock-right", right);
+  dock.textContent = right ? "← 左に移動" : "右に移動 →";
+}
+
+dock.onclick = () => placeDock(!document.body.classList.contains("dock-right"));
+desktop.onchange = () => {
+  panel.style.left = panel.style.top = panel.style.bottom = "";
+};
+
 const panel = document.getElementById("floating");
 const grip = document.getElementById("grip");
 let drag;
@@ -24,5 +37,5 @@ grip.onkeydown = event => {
   move(panel.offsetLeft + delta[0], panel.offsetTop + delta[1]);
 };
 window.addEventListener("resize", () => {
-  if (panel.style.top && panel.offsetWidth) move(panel.offsetLeft, panel.offsetTop);
+  if (!desktop.matches && panel.style.top && panel.offsetWidth) move(panel.offsetLeft, panel.offsetTop);
 });

@@ -58,6 +58,18 @@ player.getLoop = () => ui.repeat.checked ? bounds : null;
 let measures = [];
 let measureButtons = [];
 let currentButton;
+let winkMeasure = -1;
+// Simple accompaniment for the two melodion parts, in playback order.
+const verse = "G D Em C G D Em D";
+const chorus = "G D Em Bm C G D";
+const kisekiChords = [
+  "G D Em C G D C D",
+  "G D Em C G D C G",
+  verse, chorus, "D",
+  "G D C G D C Cm D",
+  verse, chorus, "D G Em D C",
+  "G C G D C G D D G C D G"
+].join(" ").split(" ");
 const section = byId("section");
 player.getRange = () => ui.repeat.checked || section.value ? bounds : null;
 player.onUpdate = updatePlayer;
@@ -162,6 +174,13 @@ function updatePlayer() {
     byId("arm").style.transform = `rotate(${angle}deg)`;
   }
   const measure = currentMeasure();
+  if (player.playing && measure !== winkMeasure) {
+    byId("eye").animate([
+      { transform: "scaleY(1)" }, { transform: "scaleY(.09)", offset: .32 },
+      { transform: "scaleY(.09)", offset: .62 }, { transform: "scaleY(1)" }
+    ], { duration: 320 });
+  }
+  winkMeasure = player.playing ? measure : -1;
   const counter = (measure + 1) + "/" + measures.length;
   if (byId("measure").value !== counter) byId("measure").value = counter;
   const button = measureButtons[measure];
@@ -423,7 +442,8 @@ async function showScore(score, prepared, message = "") {
     player.backing = canon ? canonBacking(data, score.id === "canon") : [];
     ui.sheet.replaceChildren(...data.pages);
     mountScore(data.timemap, data.duration);
-    ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
+    ui["chords-label"].title = score.assignment ? "練習用の簡易コード" : "楽譜のコード";
+    ui["chords-label"].hidden = !score.assignment && !ui.sheet.querySelector(".harm");
     byId("rail").hidden = !data.duration;
     ui.guide.hidden = !data.duration;
     ui.guide.classList.toggle("lesson", score.id === "scale");
@@ -488,6 +508,12 @@ function mountScore(timemap, duration = player.duration) {
     button.type = "button";
     button.className = "measure-number";
     button.textContent = index + 1;
+    if (!byId("practice-section").hidden) {
+      const chord = document.createElement("span");
+      chord.className = "guitar";
+      chord.textContent = kisekiChords[index];
+      button.append(chord);
+    }
     button.setAttribute("aria-label", (index + 1) + "小節目から再生");
     button.onclick = () => {
       seekFreely(measures[index]);
@@ -533,6 +559,7 @@ byId("tone").onchange = event => {
 byId("metronome").onclick = event => {
   player.metronome = !player.metronome;
   event.currentTarget.setAttribute("aria-pressed", String(player.metronome));
+  byId("sound-state").textContent = player.metronome ? "音 ON" : "音 OFF";
   event.currentTarget.title = player.metronome ? "メトロノームの音をオフ" : "メトロノームの音をオン";
   if (player.playing) player.seek(player.position);
 };

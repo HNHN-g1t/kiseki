@@ -32,7 +32,7 @@
           <div class="loop">
             <button id="start" type="button">開始 <span>0:00</span></button>
             <button id="end" type="button">終了 <span>0:00</span></button>
-            <label id="chords-label" hidden><input id="chords" type="checkbox"> ギターコード</label>
+
           </div>
         </div>
         <div class="stage">
@@ -51,6 +51,7 @@
         <div id="guide" class="guide" hidden>
           <div class="controls">
             <label id="practice-section" hidden>練習パート <select id="section"></select></label>
+            <label id="chords-label" hidden><input id="chords" type="checkbox"> ギターコード</label>
             <label><input id="repeat" type="checkbox"> 区間リピート</label>
           </div>
           <div class="guide-heading"><output id="solfege" aria-label="いまの音">—</output></div>
@@ -66,15 +67,16 @@
     <footer>ピアノ音源　Salamander Grand Piano · Alexander Holm（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）<a href="https://tonejs.github.io/audio/salamander/">Tone.js 配布版</a><br>カノン原譜　<a href="https://www.mutopiaproject.org/ftp/PachelbelJ/Canon_per_3_Violini_e_Basso/">Mutopia · Michael Fischer v. Mollard</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）第1バイオリンを抜粋・移調し、音価を倍にして終止音を追加</footer>
   </main>
   <aside id="floating" aria-label="メトロノームくん">
+    <button id="dock" type="button">右に移動 →</button>
     <button id="grip" aria-label="ドラッグまたは矢印キーで移動">⠿ メトロノームくん</button>
           <div class="clock">
-          <span class="case" aria-hidden="true"><i id="arm"></i><b>◕‿◕</b></span>
+          <span class="case" aria-hidden="true"><i id="arm"></i><b><span>◕</span>‿<span id="eye">◕</span></b></span>
           <button id="metronome" type="button" aria-label="メトロノームの音" aria-pressed="false" title="メトロノームの音をオン">
             <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
               <path class="muted" d="m16 9 6 6m0-6-6 6"/>
               <path class="audible" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
-            </svg>
+            </svg><span id="sound-state">音 OFF</span>
           </button>
           </div>
           <label class="tone">音色

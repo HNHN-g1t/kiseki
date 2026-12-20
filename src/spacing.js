@@ -68,7 +68,12 @@ export function spaceMeasures(sheet, timemap, duration, performanceTime) {
     };
     for (const path of bar.querySelectorAll(".staff > path")) {
       const y = boxes.get(path).y;
-      path.setAttribute("d", "M" + (index ? target : 0) + " " + y + " H" + (target + barWidth));
+      if (index === 0) {
+        const header = path.cloneNode(false);
+        header.setAttribute("d", "M0 " + y + " H" + lead);
+        bar.before(header);
+      }
+      path.setAttribute("d", "M" + target + " " + y + " H" + (target + barWidth));
     }
     for (const line of bar.querySelectorAll(".barLine")) {
       const left = boxes.get(line).x < x + width / 2;
@@ -96,7 +101,22 @@ export function spaceMeasures(sheet, timemap, duration, performanceTime) {
   nested.viewBox.baseVal.width = lead + bars.length * barWidth + 1000;
   svg.viewBox.baseVal.width = nested.viewBox.baseVal.width * scale;
   const margin = svg.querySelector(".page-margin").transform.baseVal.getItem(0).matrix.e;
+  // The viewport follows one straight timeline. The marker follows actual
+  // downbeats, including short bars, without speeding up the whole score.
+  const distance = entries.length * barWidth;
+  const origin = lead + margin + inset;
+  const drift = starts.map((start, index) => index * barWidth - start / duration * distance);
+  const early = Math.min(0, ...drift);
+  const late = Math.max(0, ...drift);
   return {
+    scroll(time, width) {
+      const focus = Math.max(width * 0.24, width * 0.12 - early);
+      const start = origin + distance * time / duration - focus;
+      if (focus + late < width * 0.9) return start;
+      // Keep the marker visible on narrow screens and repeated passages.
+      const position = this.position(time);
+      return Math.max(position - width * 0.9, Math.min(position - width * 0.1, start));
+    },
     offset: id => offsets.get(id) + margin,
     position(time) {
       const index = Math.max(0, starts.findLastIndex(start => start <= time));

@@ -159,9 +159,9 @@ export class SheetPlayhead {
     const focus = this.sheet.parentElement.clientWidth * 0.24;
     if (this.spacing) {
       if (!this.viewport) return;
-      const start = this.spacing.position(time) - focus / this.pixelsPerUnit;
+      const start = this.spacing.scroll(time, this.viewport.width);
       this.viewport.x = start;
-      this.bar.style.left = focus + "px";
+      this.bar.style.left = (this.spacing.position(time) - start) * this.pixelsPerUnit + "px";
       for (const [measure, button] of this.buttons) {
         const x = (this.spacing.offset(measure.id) - start) * this.pixelsPerUnit;
         const outside = x < -45 || x > sheet.width;
@@ -173,8 +173,9 @@ export class SheetPlayhead {
       this.bar.style.left = x + "px";
       if (this.horizontal) this.sheet.style.transform = `translate3d(${focus - x}px,0,0)`;
     }
-    this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
-    this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
+    const staffHeight = lastStaff.bottom - firstStaff.top + 6;
+    this.bar.style.top = (firstStaff.top - sheet.top - 3 - staffHeight / 4) + "px";
+    this.bar.style.height = staffHeight * 1.5 + "px";
     const changed = this.system !== from.system;
     this.system = from.system;
     if (playing && changed) this.reveal();

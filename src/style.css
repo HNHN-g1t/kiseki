@@ -406,3 +406,70 @@ body:has(#rail[hidden],.workspace[hidden]) #floating { display:none; }
 #floating #metronome[aria-pressed=true] { background:#933e72; color:white; border-color:white; }
 #metronome[aria-pressed=true] .muted, #metronome[aria-pressed=false] .audible { display:none; }
 #metronome:active { transform:scale(.94); }
+
+#dock { display:none; }
+#eye { display:inline-block; }
+.case::after { clip-path:polygon(50% 0,99% 95%,95% 100%,5% 100%,1% 95%); }
+.case::before { inset:15px 20px 19px; }
+.case b { text-align:center; white-space:nowrap; }
+#floating .clock { flex-direction:column; gap:6px; }
+#floating .clock .case { margin:28px auto; }
+#floating #metronome {
+  position:static; display:flex; align-items:center; justify-content:center;
+  gap:5px; width:100%; height:48px; border-radius:13px; font-size:13px;
+}
+.playhead { width:6px; transform:translateX(-50%); }
+#guide .key { font-size:16px; }
+.keys-mode #guide .keyboard { height:201.5px; }
+.keys-mode #guide.lesson .keyboard { height:292.5px; }
+.sheet:not(.show-chords) .guitar { display:none; }
+.guitar { position:absolute; top:50%; left:calc(100% + 8px); transform:translateY(-50%); color:#72365c; font-size:18px; }
+#chords-label { margin:0; }
+#guide .controls { gap:12px; justify-content:flex-start; }
+#guide .controls label { display:flex; align-items:center; gap:5px; }
+@media(max-width:760px){
+  #guide .key { font-size:clamp(8px,2.5vw,13px); }
+  .keys-mode #guide .keyboard { height:156px; }
+  .keys-mode #guide.lesson .keyboard { height:292.5px; }
+  .guitar { font-size:12px; left:calc(100% + 2px); }
+}
+@media(min-width:960px){
+  :root { --panel:clamp(204px,16vw,246px); }
+  body:has(#rail:not([hidden])):not(:has(.workspace[hidden])) { padding-left:calc(var(--panel) + 18px); }
+  body.dock-right:has(#rail:not([hidden])):not(:has(.workspace[hidden])) {
+    padding-left:0; padding-right:calc(var(--panel) + 18px);
+  }
+  #floating, .keys-mode #floating {
+    display:flex; flex-direction:column; width:var(--panel); top:14px; bottom:14px;
+    left:14px; padding:clamp(10px,1.5vh,20px); gap:clamp(8px,1.8vh,18px);
+    font-size:16px; overflow:auto; border-radius:24px;
+    background:linear-gradient(#fffafd,#f7ebf6);
+  }
+  .dock-right #floating { left:auto; right:14px; }
+  #floating #grip { display:none; }
+  #floating #dock { display:block; min-height:38px; font-size:14px; color:#773b68; font-weight:700; }
+  #floating .clock { flex:1; justify-content:space-evenly; min-height:235px; gap:16px; }
+  #floating .clock .case {
+    transform:none; width:90%; height:clamp(166px,32vh,330px); margin:0 auto;
+    isolation:isolate; flex-shrink:0;
+  }
+  #floating .case::after { background:linear-gradient(108deg,#ffdae7 8%,#ffb7ce 55%,#e187ae); }
+  #floating .case::before {
+    inset:28% 39% 35%; border:2px solid #df9db2;
+    background:repeating-linear-gradient(#fff6e8 0 8px,#cf9e88 8px 10px);
+  }
+  #floating .case b { bottom:6%; font-size:clamp(26px,4vh,38px); }
+  #floating #arm { left:calc(50% - 3px); width:6px; height:63%; bottom:29%; border-radius:5px; }
+  #floating #arm::before { width:30px; height:20px; top:20%; left:-12px; border-radius:6px; box-shadow:0 3px #bf804e; }
+  #floating #arm::after { width:18px; height:18px; bottom:-6px; left:-6px; }
+  #floating #metronome { height:56px; font-size:17px; gap:12px; flex-shrink:0; }
+  #metronome svg { width:30px; height:30px; }
+  #floating .tone { gap:6px; }
+  #floating select { min-height:44px; font-size:15px; flex:1; }
+  #floating .tempo { width:100%; flex:none; gap:10px; margin-bottom:12px; }
+  #floating .tempo button { min-height:46px; font-size:18px; }
+  #floating .tempo label { font-size:18px; }
+  #tempo-value { font-size:28px; font-weight:bold; color:#8e3d72; }
+  #floating .tempo input { height:32px; }
+  .keys-mode main { padding-bottom:45vh; }
+}
