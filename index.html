@@ -37,17 +37,36 @@
         </div>
         <div class="stage">
         <aside id="rail" hidden aria-label="演奏操作">
+          <div class="modes" aria-label="表示モード">
+            <button id="score-mode" aria-pressed="true">楽譜モード</button>
+            <button id="keys-mode" aria-pressed="false">鍵盤モード</button>
+          </div>
           <button id="play" class="play" type="button">▶ 再生</button>
           <div class="jump"><button id="previous" aria-label="1小節戻る">−1小節</button>
             <output id="measure"></output>
             <button id="next" aria-label="1小節進む">＋1小節</button></div>
-          <div class="tempo">
-              <label for="bpm">BPM <output id="tempo-value"></output></label>
-              <button id="slower">−10</button>
-              <input type="range" id="bpm" min="30" max="240" value="88">
-              <button id="faster">＋10</button>
-            </div>
           <label class="speed">速度 <select id="speed"><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="1" selected>100%</option><option value="1.2">120%</option></select></label>
+        </aside>
+        <div class="music">
+        <div id="guide" class="guide" hidden>
+          <div class="controls">
+            <label id="practice-section" hidden>練習パート <select id="section"></select></label>
+            <label><input id="repeat" type="checkbox"> 区間リピート</label>
+          </div>
+          <div class="guide-heading"><output id="solfege" aria-label="いまの音">—</output></div>
+          <div id="keyboard" class="keyboard" role="img" aria-label="再生に合わせて光る鍵盤"></div>
+          <div id="hand-zone"><div id="hand" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div></div>
+          <div id="cue"></div>
+        </div>
+        <div class="score-window"><div id="sheet" class="sheet" aria-label="楽譜"></div></div>
+        </div>
+        </div>
+      </section>
+    </div>
+    <footer>ピアノ音源　Salamander Grand Piano · Alexander Holm（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）<a href="https://tonejs.github.io/audio/salamander/">Tone.js 配布版</a><br>カノン原譜　<a href="https://www.mutopiaproject.org/ftp/PachelbelJ/Canon_per_3_Violini_e_Basso/">Mutopia · Michael Fischer v. Mollard</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）第1バイオリンを抜粋・移調し、音価を倍にして終止音を追加</footer>
+  </main>
+  <aside id="floating" aria-label="メトロノームくん">
+    <button id="grip" aria-label="ドラッグまたは矢印キーで移動">⠿ メトロノームくん</button>
           <div class="clock">
             <button id="metronome" type="button" aria-label="メトロノーム" aria-pressed="false">
               <span class="case" aria-hidden="true"><i id="arm"></i><b>◕‿◕</b></span>
@@ -61,25 +80,13 @@
               <option value="beep">電子音</option>
             </select>
           </label>
-        </aside>
-        <div class="music">
-        <div id="guide" class="guide" hidden>
-          <div class="controls">
-            <label id="practice-section" hidden>練習パート <select id="section"></select></label>
-            <label><input id="repeat" type="checkbox"> 区間リピート</label>
-          </div>
-          <div class="guide-heading"><output id="solfege" aria-label="いまの音">—</output></div>
-          <div id="keyboard" class="keyboard" role="img" aria-label="再生に合わせて光る鍵盤"></div>
-          <div id="hand-zone"><div id="hand" aria-hidden="true"><i>1</i><i>2</i><i>3</i><i>4</i><i>5</i></div></div>
-          <div id="cue"></div>
-        </div>
-        <div id="sheet" class="sheet" aria-label="楽譜"></div>
-        </div>
-        </div>
-      </section>
-    </div>
-    <footer>ピアノ音源　Salamander Grand Piano · Alexander Holm（<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>）<a href="https://tonejs.github.io/audio/salamander/">Tone.js 配布版</a><br>カノン原譜　<a href="https://www.mutopiaproject.org/ftp/PachelbelJ/Canon_per_3_Violini_e_Basso/">Mutopia · Michael Fischer v. Mollard</a>（<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>）第1バイオリンを抜粋・移調し、音価を倍にして終止音を追加</footer>
-  </main>
+          <div class="tempo">
+              <label for="bpm">BPM <output id="tempo-value"></output></label>
+              <button id="slower">−10</button>
+              <input type="range" id="bpm" min="30" max="240" value="88">
+              <button id="faster">＋10</button>
+            </div>
+  </aside>
   <script type="module" src="/src/app.js"></script>
 </body>
 </html>

@@ -11,6 +11,7 @@ export class KeyboardGuide {
   draw(first, octaves = 2) {
     this.first = first;
     this.keys.clear();
+    this.attacks = new Map();
     this.keyboard.replaceChildren();
     this.keyboard.style.setProperty("--white", `calc(100% / ${octaves * 7 + 1})`);
     let whiteIndex = 0;
@@ -30,13 +31,27 @@ export class KeyboardGuide {
   }
 
   update(notes, time) {
-    const pitches = [...new Set(notes.filter(note =>
-      note.time <= time && note.time + note.duration > time
-    ).map(note => note.midi))].sort((a, b) => a - b);
+    const sounding = new Map();
+    for (const note of notes) {
+      if (note.time > time) break;
+      if (note.time + note.duration > time) sounding.set(note.midi, note.time);
+    }
+    const pitches = [...sounding.keys()].sort((a, b) => a - b);
     if (this.first === undefined || pitches.some(pitch => pitch < this.first || pitch > this.first + 24)) {
       this.draw(Math.floor((pitches[0] ?? 60) / 12) * 12);
     }
-    for (const [pitch, key] of this.keys) key.classList.toggle("lit", pitches.includes(pitch));
+    for (const [pitch, key] of this.keys) {
+      key.classList.toggle("lit", sounding.has(pitch));
+      if (sounding.has(pitch) && this.attacks.get(pitch) !== sounding.get(pitch)) {
+        key.getAnimations().forEach(animation => animation.cancel());
+        key.animate([
+          { backgroundColor: "#bc357e", boxShadow: "inset 0 -8px #8e2468" },
+          { backgroundColor: "#ffd479", offset: 0.42 },
+          { boxShadow: "none" }
+        ], { duration: 105 });
+      }
+    }
+    this.attacks = sounding;
     const text = pitches.map(pitch => labels[pitch % 12]).join("・") || "—";
     if (this.solfege.value !== text) this.solfege.value = text;
   }
@@ -45,6 +60,9 @@ export class KeyboardGuide {
 export class SheetPlayhead {
   constructor(sheet, timemap) {
     this.sheet = sheet;
+    this.horizontal = document.body.classList.contains("keys-mode");
+    sheet.style.transform = "";
+    sheet.style.width = "";
     this.lines = [...sheet.querySelectorAll(".system")];
     this.bar = document.createElement("div");
     this.bar.className = "playhead";
@@ -61,14 +79,20 @@ export class SheetPlayhead {
 
   // Reserve a fixed tap row above each system, independent of SVG scale.
   layout() {
+    if (this.horizontal) {
+      const svg = this.sheet.querySelector("svg");
+      const view = svg.viewBox.baseVal;
+      const height = Math.min(210, Math.max(110, innerHeight * 0.22));
+      this.sheet.style.width = height * view.width / view.height + "px";
+    }
     const origin = this.sheet.getBoundingClientRect();
     for (const page of this.sheet.querySelectorAll(":scope > svg")) {
       const systems = [...page.querySelectorAll(".system")];
-      page.style.marginBottom = systems.length * 38 + "px";
+      page.style.marginBottom = this.horizontal ? "0" : systems.length * 38 + "px";
       systems.forEach((system, index) => {
         const scale = system.getScreenCTM()?.d;
         if (!scale) return;
-        system.style.translate = "0 " + ((index + 1) * 38 / scale) + "px";
+        system.style.translate = this.horizontal ? "none" : "0 " + ((index + 1) * 38 / scale) + "px";
         const top = system.getBoundingClientRect().top - origin.top - 35;
         for (const measure of system.querySelectorAll(".measure")) {
           const button = this.buttons.get(measure);
@@ -82,6 +106,10 @@ export class SheetPlayhead {
   }
 
   reveal() {
+    if (this.horizontal) {
+      this.sheet.parentElement.parentElement.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (!this.system) return;
     const next = this.lines[this.lines.indexOf(this.system) + 1] ?? this.system;
     const top = this.system.getBoundingClientRect().top;
@@ -105,7 +133,7 @@ export class SheetPlayhead {
     if (!from) return;
     const sheet = this.sheet.getBoundingClientRect();
     const line = from.system.getBoundingClientRect();
-    const staffNodes = [...from.system.querySelectorAll(".staff")];
+    const staffNodes = [...(this.horizontal ? from.anchor.closest(".measure") ?? from.system : from.system).querySelectorAll(".staff")];
     const firstStaff = staffNodes[0]?.getBoundingClientRect() ?? line;
     const lastStaff = staffNodes.at(-1)?.getBoundingClientRect() ?? line;
     const left = from.anchor.getBoundingClientRect().left;
@@ -113,7 +141,12 @@ export class SheetPlayhead {
     const progress = to && to.time > from.time
       ? Math.max(0, Math.min(1, (time - from.time) / (to.time - from.time)))
       : 0;
-    this.bar.style.left = `${left + (Math.max(left, right) - left) * progress - sheet.left}px`;
+    const x = left + (Math.max(left, right) - left) * progress - sheet.left;
+    this.bar.style.left = x + "px";
+    if (this.horizontal) {
+      const focus = this.sheet.parentElement.clientWidth * 0.24;
+      this.sheet.style.transform = `translate3d(${Math.min(0, focus - x)}px,0,0)`;
+    }
     this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
     this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
     const changed = this.system !== from.system;

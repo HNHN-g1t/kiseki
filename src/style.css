@@ -306,3 +306,53 @@ nav button[aria-pressed=true], .controls .play { background:#805485; color:white
   .measure-number { min-width:28px; padding:0 3px; font-size:12px; }
   #guide .key { font-size:8px; }
 }
+.modes { display:grid; gap:4px; }
+#rail .modes [aria-pressed=true] { background:#f5cee2; border-color:#c784ac; color:#742954; }
+body:has(#rail[hidden],.workspace[hidden]) #floating { display:none; }
+#floating {
+  position:fixed; z-index:1000; bottom:10px; left:8px; width:168px;
+  border:1px solid #dabed5; border-radius:18px; padding:7px;
+  background:#fff8fc; box-shadow:0 6px 25px #63345024;
+  display:grid; gap:5px; font-size:12px;
+}
+#floating button,#floating select { background:white; border:1px solid #ead6e4; border-radius:9px; padding:5px; }
+#floating #grip { cursor:grab; touch-action:none; user-select:none; font-weight:bold; background:#f7e1ef; }
+#floating #grip:active { cursor:grabbing; }
+#floating #metronome { width:100%; padding:0; border:0; background:none; }
+#floating .case { margin:28px auto; transform:scale(2); clip-path:none; background:none; }
+.case::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(110deg,#fdc8dc,#f3a8bf); clip-path:polygon(32% 0,68% 0,98% 94%,94% 100%,6% 100%,2% 94%); }
+#arm { z-index:5; }
+#arm::after { content:""; position:absolute; bottom:-2px; left:-2px; width:6px; height:6px; border-radius:50%; background:#79496a; }
+#floating .tone { display:flex; justify-content:space-between; align-items:center; }
+#floating .tempo { display:grid; grid-template-columns:1fr 1fr; margin:0; min-width:0; gap:3px; }
+#floating .tempo label,#floating .tempo input { grid-column:1/-1; text-align:center; margin:0; }
+#floating .tempo input { grid-row:2; height:26px; }
+.keys-mode .music:has(#guide:not([hidden])) { display:flex; flex-direction:column; }
+.keys-mode .music:has(#guide:not([hidden])) .score-window { order:-1; overflow:hidden; background:white; }
+.keys-mode .music:has(#guide:not([hidden])) .sheet { padding:0; min-height:0; display:flow-root; will-change:transform; }
+.keys-mode #sheet > svg { width:100%; max-width:none; }
+.keys-mode #guide { position:static; }
+.keys-mode #guide .keyboard { height:155px; }
+.keys-mode #guide.lesson .keyboard { height:225px; }
+.keys-mode #guide .key.white { box-shadow:inset 0 -5px #dacddf; }
+.keys-mode #guide .key.black { box-shadow:inset 0 -5px #362640; }
+@media(max-width:760px){
+  .keys-mode #guide .keyboard { height:120px; }
+  #floating { width:134px; padding:4px; left:3px; bottom:4px; font-size:11px; }
+  #floating select { max-width:96px; }
+  main { padding-bottom:320px; }
+}
+@media(max-height:600px){
+  #floating { width:260px; grid-template-columns:112px 1fr; }
+  #grip { grid-column:1/-1; }
+  #floating .clock { grid-row:2/4; }
+}
+.keys-mode .music:has(#guide:not([hidden])) .sheet { padding-top:40px; }
+.keys-mode .sheet svg { overflow:visible; }
+@media(max-width:760px) and (min-height:601px) {
+  #floating { width:108px; padding:3px; }
+  #floating .tone { flex-direction:column; }
+  #floating #grip { font-size:10px; padding:5px 0; }
+  #floating .tempo { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #floating .case { margin:28px auto; }
+}

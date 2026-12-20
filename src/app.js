@@ -7,6 +7,7 @@ import { loadScores, saveScore, deleteScore } from "./storage.js";
 import { KeyboardGuide, SheetPlayhead } from "./guide.js";
 import { updateHand } from "./hand.js";
 import "./style.css";
+import "./floating.js";
 
 const { Midi } = midiPackage;
 DOMPurify.addHook("uponSanitizeAttribute", (node, attribute) => {
@@ -171,10 +172,11 @@ function updatePlayer() {
   }
   byId("previous").disabled = measure === 0;
   byId("next").disabled = measure >= measures.length - 1;
-  const time = Math.floor(player.position * 24);
-  if (ui.player.hidden || !engine || time === highlightedTime) return;
-  highlightedTime = time;
+  if (ui.player.hidden || !engine) return;
   keyboard.update(player.notes, player.position + 0.0001);
+  const time = Math.floor(player.position * 48);
+  if (time === highlightedTime) return;
+  highlightedTime = time;
   if (selected === "scale") updateHand(player.notes, player.position);
   for (const node of active) node.classList.remove("playing");
   const notes = engine.getElementsAtTime(Math.round(scorePosition() * 1000)).notes;
@@ -226,15 +228,16 @@ function renderLibrary() {
   }
 }
 
+let keyboardMode = false;
 let verovioModule;
 function arrange(toolkit, source) {
   const doc = new DOMParser().parseFromString(source, "application/xml");
   doc.querySelectorAll("sb,pb").forEach(node => node.remove());
   const count = Number(byId("bars").value);
   doc.querySelectorAll("measure").forEach((measure, index) => {
-    if (index && index % count === 0) measure.before(doc.createElementNS(measure.namespaceURI, "sb"));
+    if (!keyboardMode && index && index % count === 0) measure.before(doc.createElementNS(measure.namespaceURI, "sb"));
   });
-  toolkit.setOptions({ inputFrom: "mei", breaks: "encoded", pageWidth: count * 415 + 80, lyricSize: 3.4 });
+  toolkit.setOptions({ inputFrom: "mei", breaks: keyboardMode ? "none" : "encoded", pageWidth: count * 415 + 80, lyricSize: 3.4 });
   if (!toolkit.loadData(new XMLSerializer().serializeToString(doc))) throw new Error("改行できませんでした。");
   return Array.from({ length: toolkit.getPageCount() }, (_, index) => {
     const page = DOMPurify.sanitize(toolkit.renderToSVG(index + 1), {
@@ -326,7 +329,7 @@ async function readScore(score) {
       const time = shuffleTime(note.time);
       return { midi: note.midi, velocity: note.velocity, time, duration: shuffleTime(note.time + note.duration) - time };
     }) : notes;
-    return { toolkit, source, pages, notes: performance, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
+    return { toolkit, source, pages, notes: performance, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true, includeRests: true }) };
   } catch (error) {
     toolkit.destroy();
     throw error;
@@ -495,7 +498,10 @@ new ResizeObserver(() => {
 
 async function startPlayback() {
   try {
-    if (!player.playing) await player.play();
+    if (!player.playing) {
+      await player.play();
+      keyboard.attacks.clear();
+    }
     updatePlayer();
     playhead?.reveal();
   } catch {
@@ -539,11 +545,27 @@ byId("bpm").oninput = event => {
   }
   player.seek(player.position);
 };
+function setMode(enabled) {
+  if (keyboardMode === enabled) return;
+  keyboardMode = enabled;
+  document.body.classList.toggle("keys-mode", enabled);
+  byId("keys-mode").setAttribute("aria-pressed", String(enabled));
+  byId("score-mode").setAttribute("aria-pressed", String(!enabled));
+  byId("bars").parentElement.hidden = enabled;
+  byId("bars").onchange();
+  requestAnimationFrame(() => {
+    if (enabled) document.querySelector(".stage").scrollIntoView({ block: "nearest" });
+    else playhead?.reveal();
+  });
+}
+byId("keys-mode").onclick = () => setMode(true);
+byId("score-mode").onclick = () => setMode(false);
+
 byId("bars").onchange = () => {
   if (!engine) return;
   ui.sheet.replaceChildren(...arrange(engine, layoutSource));
   engine.renderToMIDI();
-  mountScore(engine.renderToTimemap({ includeMeasures: true }));
+  mountScore(engine.renderToTimemap({ includeMeasures: true, includeRests: true }));
   highlightedTime = -1;
   updatePlayer();
 };
@@ -566,7 +588,11 @@ ui.speed.onchange = () => {
   player.seek(player.position);
 };
 ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.checked);
-window.addEventListener("resize", () => playhead?.update(scorePosition(), false));
+window.addEventListener("resize", () => {
+  if (!playhead || !ui.sheet.clientWidth) return;
+  playhead.layout();
+  playhead.update(scorePosition(), false);
+});
 ui.repeat.onchange = () => player.seek(player.position);
 ui.start.onclick = () => setBound("start");
 ui.end.onclick = () => setBound("end");
