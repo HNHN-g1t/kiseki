@@ -68,10 +68,14 @@
   <aside id="floating" aria-label="メトロノームくん">
     <button id="grip" aria-label="ドラッグまたは矢印キーで移動">⠿ メトロノームくん</button>
           <div class="clock">
-            <button id="metronome" type="button" aria-label="メトロノーム" aria-pressed="false">
-              <span class="case" aria-hidden="true"><i id="arm"></i><b>◕‿◕</b></span>
-              <span id="sound-state">音 OFF</span>
-            </button>
+          <span class="case" aria-hidden="true"><i id="arm"></i><b>◕‿◕</b></span>
+          <button id="metronome" type="button" aria-label="メトロノームの音" aria-pressed="false" title="メトロノームの音をオン">
+            <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 9h4l5-4v14l-5-4H3z" fill="currentColor"/>
+              <path class="muted" d="m16 9 6 6m0-6-6 6"/>
+              <path class="audible" d="M16 8q4 4 0 8M19 5q7 7 0 14"/>
+            </svg>
+          </button>
           </div>
           <label class="tone">音色
             <select id="tone">

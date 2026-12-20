@@ -87,7 +87,18 @@ export class SheetPlayhead {
       const svg = this.sheet.querySelector("svg");
       const view = svg.viewBox.baseVal;
       const height = Math.min(210, Math.max(110, innerHeight * 0.22));
-      this.sheet.style.width = height * view.width / view.height + "px";
+      if (this.spacing) {
+        // Keep the rendered surface viewport-sized even on long, high-DPI scores.
+        const width = this.sheet.parentElement.clientWidth;
+        if (!width) return;
+        this.viewport = svg.querySelector(".definition-scale").viewBox.baseVal;
+        this.pixelsPerUnit = height / this.viewport.height;
+        this.viewport.width = width / this.pixelsPerUnit;
+        view.width = width * view.height / height;
+        this.sheet.style.width = "100%";
+      } else {
+        this.sheet.style.width = height * view.width / view.height + "px";
+      }
     }
     const origin = this.sheet.getBoundingClientRect();
     for (const page of this.sheet.querySelectorAll(":scope > svg")) {
@@ -101,9 +112,7 @@ export class SheetPlayhead {
         for (const measure of system.querySelectorAll(".measure")) {
           const button = this.buttons.get(measure);
           if (!button) continue;
-          const left = this.spacing
-            ? this.spacing.offset(measure.id) * origin.width / this.spacing.width
-            : measure.getBoundingClientRect().left - origin.left;
+          const left = this.spacing ? 0 : measure.getBoundingClientRect().left - origin.left;
           button.style.left = Math.max(0, left) + "px";
           button.style.top = top + "px";
         }
@@ -147,13 +156,22 @@ export class SheetPlayhead {
     const progress = to && to.time > from.time
       ? Math.max(0, Math.min(1, (time - from.time) / (to.time - from.time)))
       : 0;
-    const x = this.spacing
-      ? this.spacing.position(time) * sheet.width / this.spacing.width
-      : left + (Math.max(left, right) - left) * progress - sheet.left;
-    this.bar.style.left = x + "px";
-    if (this.horizontal) {
-      const focus = this.sheet.parentElement.clientWidth * 0.24;
-      this.sheet.style.transform = `translate3d(${focus - x}px,0,0)`;
+    const focus = this.sheet.parentElement.clientWidth * 0.24;
+    if (this.spacing) {
+      if (!this.viewport) return;
+      const start = this.spacing.position(time) - focus / this.pixelsPerUnit;
+      this.viewport.x = start;
+      this.bar.style.left = focus + "px";
+      for (const [measure, button] of this.buttons) {
+        const x = (this.spacing.offset(measure.id) - start) * this.pixelsPerUnit;
+        const outside = x < -45 || x > sheet.width;
+        if (button.hidden !== outside) button.hidden = outside;
+        if (!outside) button.style.left = x + "px";
+      }
+    } else {
+      const x = left + (Math.max(left, right) - left) * progress - sheet.left;
+      this.bar.style.left = x + "px";
+      if (this.horizontal) this.sheet.style.transform = `translate3d(${focus - x}px,0,0)`;
     }
     this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
     this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;

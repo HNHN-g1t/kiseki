@@ -533,7 +533,7 @@ byId("tone").onchange = event => {
 byId("metronome").onclick = event => {
   player.metronome = !player.metronome;
   event.currentTarget.setAttribute("aria-pressed", String(player.metronome));
-  byId("sound-state").textContent = player.metronome ? "音 ON" : "音 OFF";
+  event.currentTarget.title = player.metronome ? "メトロノームの音をオフ" : "メトロノームの音をオン";
   if (player.playing) player.seek(player.position);
 };
 byId("ensemble").onchange = event => {

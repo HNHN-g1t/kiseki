@@ -74,9 +74,9 @@ export function spaceMeasures(sheet, timemap, duration, performanceTime) {
       const left = boxes.get(line).x < x + width / 2;
       translate(line, shift + (left ? 0 : barWidth - width));
     }
-    for (const label of bar.querySelectorAll(".reh, .tempo, .harm, .meterSig, .keySig, .clef")) {
+    for (const label of bar.querySelectorAll(".reh, .tempo, .harm, .meterSig, .keySig, .clef, .fermata")) {
       if (index === 0 && !label.matches(".harm")) continue;
-      translate(label, label.matches(".harm") ? nearestOffset(boxes.get(label).x) : shift);
+      translate(label, label.matches(".harm, .fermata") ? nearestOffset(label.getBBox().x) : shift);
     }
     for (const line of bar.querySelectorAll(".ledgerLines > path")) {
       const box = boxes.get(line);
@@ -97,7 +97,6 @@ export function spaceMeasures(sheet, timemap, duration, performanceTime) {
   svg.viewBox.baseVal.width = nested.viewBox.baseVal.width * scale;
   const margin = svg.querySelector(".page-margin").transform.baseVal.getItem(0).matrix.e;
   return {
-    width: nested.viewBox.baseVal.width,
     offset: id => offsets.get(id) + margin,
     position(time) {
       const index = Math.max(0, starts.findLastIndex(start => start <= time));
