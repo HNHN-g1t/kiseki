@@ -259,3 +259,50 @@ nav button[aria-pressed=true], .controls .play { background:#805485; color:white
   .controls label:has(#repeat) { margin-left:auto; }
   .tempo { flex-basis:100%; }
 }
+
+.stage { display:flex; align-items:flex-start; }
+.music { flex:1; min-width:0; }
+#rail {
+  position:sticky; top:0; width:190px; padding:12px;
+  display:grid; gap:12px; background:#faeff6; border-radius:0 0 15px 0;
+  color:var(--ink); font-size:13px; max-height:100dvh; overflow:auto;
+}
+#rail button, #rail select {
+  background:white; color:inherit; border:1px solid #e1cce0; border-radius:10px;
+  min-height:40px; font-weight:600; padding:4px;
+}
+#rail .play { background:#805485; color:white; }
+#rail .jump, #rail .tempo { display:grid; grid-template-columns:1fr 1fr; gap:5px; margin:0; min-width:0; }
+.jump output, #rail .tempo label, #rail .tempo input {
+  grid-column:1/-1; grid-row:1; text-align:center; font-weight:bold; font-size:15px;
+}
+#rail .tempo input { grid-row:2; margin:0; height:30px; }
+#rail .speed, #rail .tone { display:flex; align-items:center; justify-content:space-between; gap:5px; margin:0; }
+#rail .clock button { width:100%; display:flex; align-items:center; justify-content:center; gap:10px; font-size:13px; }
+#rail .clock [aria-pressed=true] { background:#f6cade; }
+#guide { grid-template-columns:40px minmax(0,1fr); }
+#guide .keyboard, #guide #hand-zone { grid-column:2; grid-row:auto; }
+#guide .guide-heading { grid-column:1; grid-row:2; }
+#guide .controls { justify-content:space-between; }
+.sheet .mNum { display:none; }
+.sheet > svg { overflow:visible; }
+.measure-number {
+  position:absolute; border:1px solid #e2c2d8; border-radius:10px; min-width:38px; height:32px;
+  background:#f9ebf5; color:#763665; font-size:14px; font-weight:bold; padding:0 6px;
+}
+.measure-number:hover, .measure-number[aria-current] { color:white; background:#903c74; }
+@media(max-width:760px){
+  .top-content,main { width:calc(100% - 10px); }
+  #rail { width:104px; padding:5px; gap:7px; font-size:11px; }
+  #rail .speed,#rail .tone { flex-direction:column; gap:2px; }
+  #rail select { width:100%; min-width:0; font-size:11px; }
+  #rail .clock button { flex-direction:column; gap:2px; font-size:11px; }
+  #rail .jump,#rail .tempo { gap:3px; }
+  #rail button { padding:2px; font-size:11px; }
+  #guide { display:flex; flex-wrap:wrap; justify-content:center; padding:4px; }
+  #guide .controls,#guide .keyboard,#guide #hand-zone { width:100%; }
+  #guide .controls { justify-content:center; gap:2px; }
+  #guide .controls select { max-width:132px; }
+  .measure-number { min-width:28px; padding:0 3px; font-size:12px; }
+  #guide .key { font-size:8px; }
+}

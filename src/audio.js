@@ -6,6 +6,8 @@ export class ScorePlayer {
   notes = [];
   duration = 0;
 
+  tone = "wood";
+  clicks = new Map();
   samples = new Map();
   backing = [];
 
@@ -95,7 +97,7 @@ export class ScorePlayer {
     while (this.metronome && this.nextBeat >= 0 && this.beats[this.nextBeat] <= ahead) {
       const time = this.beats[this.nextBeat++];
       if (time < this.limit) {
-        this.sound({ time, midi: 96, duration: 0.025 * this.speed, velocity: 0.85, click: true });
+        this.click(this.originTime + (time - this.originPosition) / this.speed);
       }
     }
     while (this.next < this.pending.length && this.pending[this.next].time <= ahead) {
@@ -104,6 +106,44 @@ export class ScorePlayer {
     this.onUpdate();
     this.frame = requestAnimationFrame(this.tick);
   };
+
+  async previewTone() {
+    this.context ??= new AudioContext();
+    await this.context.resume();
+    this.click(this.context.currentTime);
+  }
+
+  click(start) {
+    const rate = this.context.sampleRate;
+    if (!this.clicks.has(this.tone)) {
+      const buffer = this.context.createBuffer(1, Math.ceil(rate * 0.2), rate);
+      const samples = buffer.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) {
+        const t = i / rate;
+        const phase = 2 * Math.PI * t;
+        if (this.tone === "wood") {
+          // A brief impact followed by two damped wooden resonances.
+          const hit = (Math.random() - 0.5) * Math.exp(-1100 * t);
+          samples[i] = 0.45 * hit + 0.28 * Math.sin(phase * 1150) * Math.exp(-100 * t)
+            + 0.19 * Math.sin(phase * 2570) * Math.exp(-175 * t);
+        } else if (this.tone === "bell") {
+          samples[i] = (0.12 * Math.sin(phase * 1320) + 0.05 * Math.sin(phase * 3540)) * Math.exp(-28 * t);
+        } else {
+          samples[i] = 0.16 * Math.sin(phase * 880) * Math.exp(-60 * t);
+        }
+      }
+      this.clicks.set(this.tone, buffer);
+    }
+    const source = this.context.createBufferSource();
+    source.buffer = this.clicks.get(this.tone);
+    source.connect(this.context.destination);
+    this.voices.add(source);
+    source.onended = () => {
+      source.disconnect();
+      this.voices.delete(source);
+    };
+    source.start(start);
+  }
 
   sound(note) {
     const from = Math.max(note.time, this.originPosition);
@@ -115,7 +155,7 @@ export class ScorePlayer {
     const gain = this.context.createGain();
     let voice;
     let level;
-    if (!note.click && this.samples.size && note.midi >= 28 && note.midi <= 96) {
+    if (this.samples.size && note.midi >= 28 && note.midi <= 96) {
       const pitch = [...this.samples.keys()].reduce((best, key) =>
         Math.abs(key - note.midi) < Math.abs(best - note.midi) ? key : best);
       voice = this.context.createBufferSource();
@@ -124,11 +164,11 @@ export class ScorePlayer {
       level = note.velocity * 0.85;
     } else {
       voice = this.context.createOscillator();
-      voice.type = note.click ? "sine" : "triangle";
+      voice.type = "triangle";
       voice.frequency.value = 440 * 2 ** ((note.midi - 69) / 12);
       level = note.velocity * 0.095;
     }
-    const release = note.click ? 0.04 : 0.52;
+    const release = 0.52;
     gain.gain.setValueAtTime(0, start);
     gain.gain.linearRampToValueAtTime(level, Math.min(end, start + 0.004));
     gain.gain.setValueAtTime(level, end);

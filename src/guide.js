@@ -59,11 +59,33 @@ export class SheetPlayhead {
     });
   }
 
+  // Reserve a fixed tap row above each system, independent of SVG scale.
+  layout() {
+    const origin = this.sheet.getBoundingClientRect();
+    for (const page of this.sheet.querySelectorAll(":scope > svg")) {
+      const systems = [...page.querySelectorAll(".system")];
+      page.style.marginBottom = systems.length * 38 + "px";
+      systems.forEach((system, index) => {
+        const scale = system.getScreenCTM()?.d;
+        if (!scale) return;
+        system.style.translate = "0 " + ((index + 1) * 38 / scale) + "px";
+        const top = system.getBoundingClientRect().top - origin.top - 35;
+        for (const measure of system.querySelectorAll(".measure")) {
+          const button = this.buttons.get(measure);
+          if (!button) continue;
+          const left = measure.getBoundingClientRect().left - origin.left;
+          button.style.left = Math.max(0, left) + "px";
+          button.style.top = top + "px";
+        }
+      });
+    }
+  }
+
   reveal() {
     if (!this.system) return;
     const next = this.lines[this.lines.indexOf(this.system) + 1] ?? this.system;
     const top = this.system.getBoundingClientRect().top;
-    const margin = document.getElementById("guide").offsetHeight + 10;
+    const margin = document.getElementById("guide").offsetHeight + 46;
     if (top < margin || next.getBoundingClientRect().bottom > innerHeight - 12) {
       window.scrollBy(0, top - margin);
     }

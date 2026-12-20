@@ -55,6 +55,8 @@ const player = new ScorePlayer();
 const bounds = { start: 0, end: 0 };
 player.getLoop = () => ui.repeat.checked ? bounds : null;
 let measures = [];
+let measureButtons = [];
+let currentButton;
 const section = byId("section");
 player.getRange = () => ui.repeat.checked || section.value ? bounds : null;
 player.onUpdate = updatePlayer;
@@ -161,6 +163,12 @@ function updatePlayer() {
   const measure = currentMeasure();
   const counter = (measure + 1) + "/" + measures.length;
   if (byId("measure").value !== counter) byId("measure").value = counter;
+  const button = measureButtons[measure];
+  if (button !== currentButton) {
+    currentButton?.removeAttribute("aria-current");
+    button?.setAttribute("aria-current", "true");
+    currentButton = button;
+  }
   byId("previous").disabled = measure === 0;
   byId("next").disabled = measure >= measures.length - 1;
   const time = Math.floor(player.position * 24);
@@ -333,8 +341,10 @@ function sheetMessage(text) {
 
 async function showScore(score, prepared, message = "") {
   switchTab(false);
+  measureButtons = [];
   const request = ++selection;
   ui.player.hidden = true;
+  byId("rail").hidden = true;
   ui.guide.hidden = true;
   ui["chords-label"].hidden = true;
   playhead = undefined;
@@ -395,8 +405,9 @@ async function showScore(score, prepared, message = "") {
     byId("backing").hidden = !canon;
     player.backing = canon ? canonBacking(data, score.id === "canon") : [];
     ui.sheet.replaceChildren(...data.pages);
-    playhead = new SheetPlayhead(ui.sheet, data.timemap);
+    mountScore(data.timemap);
     ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
+    byId("rail").hidden = !data.duration;
     ui.guide.hidden = !data.duration;
     ui.guide.classList.toggle("lesson", score.id === "scale");
     keyboard.draw(60, score.id === "scale" ? 1 : 2);
@@ -446,17 +457,56 @@ ui.file.onchange = async () => {
   }
 };
 
-ui.play.onclick = async () => {
-  if (player.playing) player.pause();
-  else {
-    try {
-      await player.play();
-      playhead?.reveal();
-      updatePlayer();
-    } catch {
-      ui.message.textContent = "音声を再生できませんでした。";
-    }
+
+function mountScore(timemap) {
+  playhead = new SheetPlayhead(ui.sheet, timemap);
+  const buttons = new Map();
+  measureButtons = timemap.filter(entry => entry.measureOn).map((entry, index) => {
+    const bar = document.getElementById(entry.measureOn);
+    if (!bar || !ui.sheet.contains(bar)) return null;
+    if (buttons.has(bar)) return buttons.get(bar);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "measure-number";
+    button.textContent = index + 1;
+    button.setAttribute("aria-label", (index + 1) + "小節目から再生");
+    button.onclick = () => {
+      seekFreely(measures[index]);
+      startPlayback();
+    };
+    buttons.set(bar, button);
+    ui.sheet.append(button);
+    return button;
+  });
+  playhead.buttons = buttons;
+  requestAnimationFrame(() => {
+    if (!playhead) return;
+    playhead.layout();
+    playhead.update(scorePosition(), false);
+    if (player.playing) playhead.reveal();
+  });
+}
+
+new ResizeObserver(() => {
+  if (!playhead || !ui.sheet.clientWidth) return;
+  playhead.layout();
+  playhead.update(scorePosition(), false);
+}).observe(ui.sheet);
+
+async function startPlayback() {
+  try {
+    if (!player.playing) await player.play();
+    updatePlayer();
+    playhead?.reveal();
+  } catch {
+    ui.message.textContent = "音声を再生できませんでした。";
   }
+}
+
+ui.play.onclick = () => player.playing ? player.pause() : startPlayback();
+byId("tone").onchange = event => {
+  player.tone = event.target.value;
+  if (!player.playing || !player.metronome) player.previewTone();
 };
 byId("metronome").onclick = event => {
   player.metronome = !player.metronome;
@@ -493,7 +543,7 @@ byId("bars").onchange = () => {
   if (!engine) return;
   ui.sheet.replaceChildren(...arrange(engine, layoutSource));
   engine.renderToMIDI();
-  playhead = new SheetPlayhead(ui.sheet, engine.renderToTimemap({ includeMeasures: true }));
+  mountScore(engine.renderToTimemap({ includeMeasures: true }));
   highlightedTime = -1;
   updatePlayer();
 };
