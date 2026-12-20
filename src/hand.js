@@ -7,7 +7,7 @@ export function updateHand(notes, time) {
   const step = Math.max(0, notes.findLastIndex(note => note.time <= time));
   const finger = fingers[step];
   const key = Math.min(step, 14 - step);
-  hand.style.left = (key - finger + 1) * 100 / 8 + "%";
+  hand.style.left = (4 + key - finger + 1) * 100 / 19 + "%";
   [...hand.children].forEach((digit, index) => {
     digit.classList.toggle("press", index + 1 === finger);
     digit.classList.toggle("tuck", index === 0 && step === 2);

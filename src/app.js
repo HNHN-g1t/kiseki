@@ -68,7 +68,7 @@ function switchTab(library) {
   document.querySelector(".library").hidden = !library;
   byId("library-tab").setAttribute("aria-pressed", String(library));
   byId("practice-tab").setAttribute("aria-pressed", String(!library));
-  if (!library) playhead?.update(scorePosition(), false);
+  if (!library) playhead?.update(keyboardMode ? player.position : scorePosition(), false);
 }
 
 byId("practice-tab").onclick = () => switchTab(false);
@@ -153,7 +153,7 @@ function updatePlayer() {
   ui.play.textContent = player.playing ? "Ⅱ 一時停止" : "▶ 再生";
   ui.seek.value = player.position;
   ui.elapsed.textContent = timeLabel(player.position);
-  playhead?.update(scorePosition(), player.playing);
+  playhead?.update(keyboardMode ? player.position : scorePosition(), player.playing);
   const beat = player.beats?.findLastIndex(time => time <= player.position) ?? -1;
   if (beat >= 0) {
     const length = (player.beats[beat + 1] ?? player.duration) - player.beats[beat];
@@ -173,15 +173,18 @@ function updatePlayer() {
   byId("previous").disabled = measure === 0;
   byId("next").disabled = measure >= measures.length - 1;
   if (ui.player.hidden || !engine) return;
-  keyboard.update(player.notes, player.position + 0.0001);
   const time = Math.floor(player.position * 48);
-  if (time === highlightedTime) return;
-  highlightedTime = time;
-  if (selected === "scale") updateHand(player.notes, player.position);
-  for (const node of active) node.classList.remove("playing");
-  const notes = engine.getElementsAtTime(Math.round(scorePosition() * 1000)).notes;
-  active = (notes ?? []).map(id => document.getElementById(id)).filter(node => ui.sheet.contains(node));
-  for (const node of active) node.classList.add("playing");
+  if (time !== highlightedTime || !player.playing) {
+    highlightedTime = time;
+    if (selected === "scale") updateHand(player.notes, player.position);
+    for (const node of active) node.classList.remove("playing");
+    const notes = engine.getElementsAtTime(Math.round(scorePosition() * 1000)).notes;
+    active = (notes ?? []).map(id => document.getElementById(id)).filter(node => ui.sheet.contains(node));
+    for (const node of active) node.classList.add("playing");
+    const written = active[0]?.querySelector(".syl")?.textContent.replace(/\s/g, "");
+    keyboard.flat = active.length === 1 && written?.endsWith("♭") ? written : null;
+  }
+  keyboard.update(player.notes, player.position + 0.0001);
 }
 
 function updateBounds() {
@@ -244,6 +247,17 @@ function arrange(toolkit, source) {
       USE_PROFILES: { svg: true }, ADD_TAGS: ["use"], RETURN_DOM_FRAGMENT: true
     });
     for (const text of page.querySelectorAll(".syl tspan")) {
+      const value = text.textContent.trim();
+      if (!text.children.length && /[♯♭#]$/.test(value)) {
+        const parent = text.closest("text");
+        const sign = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
+        sign.setAttribute("x", parent.getAttribute("x"));
+        sign.setAttribute("dy", "1em");
+        sign.setAttribute("font-size", text.getAttribute("font-size"));
+        sign.textContent = value.slice(-1);
+        text.textContent = value.slice(0, -1);
+        text.after(sign);
+      }
       if (text.children.length || text.textContent.trim() !== "ファ") continue;
       const small = document.createElementNS("http://www.w3.org/2000/svg", "tspan");
       small.setAttribute("font-size", "78%");
@@ -408,12 +422,14 @@ async function showScore(score, prepared, message = "") {
     byId("backing").hidden = !canon;
     player.backing = canon ? canonBacking(data, score.id === "canon") : [];
     ui.sheet.replaceChildren(...data.pages);
-    mountScore(data.timemap);
+    mountScore(data.timemap, data.duration);
     ui["chords-label"].hidden = !ui.sheet.querySelector(".harm");
     byId("rail").hidden = !data.duration;
     ui.guide.hidden = !data.duration;
     ui.guide.classList.toggle("lesson", score.id === "scale");
-    keyboard.draw(60, score.id === "scale" ? 1 : 2);
+    keyboard.flat = null;
+    keyboard.draw(53);
+    if (keyboardMode && data.duration) requestAnimationFrame(() => playhead?.reveal());
     bounds.start = 0;
     bounds.end = data.duration;
     ui.repeat.checked = false;
@@ -461,8 +477,8 @@ ui.file.onchange = async () => {
 };
 
 
-function mountScore(timemap) {
-  playhead = new SheetPlayhead(ui.sheet, timemap);
+function mountScore(timemap, duration = player.duration) {
+  playhead = new SheetPlayhead(ui.sheet, timemap, duration, byId("practice-section").hidden ? time => time : shuffleTime);
   const buttons = new Map();
   measureButtons = timemap.filter(entry => entry.measureOn).map((entry, index) => {
     const bar = document.getElementById(entry.measureOn);
@@ -485,7 +501,7 @@ function mountScore(timemap) {
   requestAnimationFrame(() => {
     if (!playhead) return;
     playhead.layout();
-    playhead.update(scorePosition(), false);
+    playhead.update(keyboardMode ? player.position : scorePosition(), false);
     if (player.playing) playhead.reveal();
   });
 }
@@ -493,7 +509,7 @@ function mountScore(timemap) {
 new ResizeObserver(() => {
   if (!playhead || !ui.sheet.clientWidth) return;
   playhead.layout();
-  playhead.update(scorePosition(), false);
+  playhead.update(keyboardMode ? player.position : scorePosition(), false);
 }).observe(ui.sheet);
 
 async function startPlayback() {
@@ -554,7 +570,7 @@ function setMode(enabled) {
   byId("bars").parentElement.hidden = enabled;
   byId("bars").onchange();
   requestAnimationFrame(() => {
-    if (enabled) document.querySelector(".stage").scrollIntoView({ block: "nearest" });
+    if (enabled) document.querySelector(".stage").scrollIntoView({ block: "start" });
     else playhead?.reveal();
   });
 }
@@ -591,7 +607,7 @@ ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.ch
 window.addEventListener("resize", () => {
   if (!playhead || !ui.sheet.clientWidth) return;
   playhead.layout();
-  playhead.update(scorePosition(), false);
+  playhead.update(keyboardMode ? player.position : scorePosition(), false);
 });
 ui.repeat.onchange = () => player.seek(player.position);
 ui.start.onclick = () => setBound("start");

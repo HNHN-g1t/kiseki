@@ -356,3 +356,39 @@ body:has(#rail[hidden],.workspace[hidden]) #floating { display:none; }
   #floating .tempo { grid-template-columns:repeat(2,minmax(0,1fr)); }
   #floating .case { margin:28px auto; }
 }
+#solfege { white-space:pre-line; text-align:center; }
+.keys-mode .stage { display:block; }
+.keys-mode #rail {
+  display:flex; width:100%; align-items:center; gap:8px; padding:6px 10px;
+  flex-wrap:wrap; border-radius:0; z-index:4;
+}
+.keys-mode #rail .modes, .keys-mode #rail .jump { display:flex; align-items:center; gap:5px; }
+.keys-mode #rail button { padding-inline:12px; }
+.keys-mode #rail .speed { margin-left:auto; flex-direction:row; }
+.keys-mode #rail select { width:auto; }
+.keys-mode #guide { grid-template-columns:minmax(0,1fr); }
+.keys-mode #guide .controls { padding-right:46px; }
+.keys-mode #guide .guide-heading { position:absolute; right:10px; top:5px; }
+.keys-mode #guide { position:relative; }
+.keys-mode #guide .keyboard, .keys-mode #guide #hand-zone { grid-column:1; width:100%; max-width:none; }
+#guide.lesson .keyboard, #guide.lesson #hand-zone { max-width:none; }
+#hand { width:calc(500% / 19); }
+@media(max-width:760px){
+  .keys-mode #rail { gap:4px; padding:4px; }
+  .keys-mode #rail button { padding-inline:7px; }
+  .keys-mode #guide .controls { padding-right:28px; }
+  .keys-mode #guide .guide-heading { right:3px; }
+}
+.keys-mode main { padding-bottom:60vh; }
+.keys-mode #floating {
+  width:min(310px, 96vw); grid-template-columns:112px minmax(0,1fr);
+  gap:4px 10px; padding:5px;
+}
+.keys-mode #grip { grid-column:1/-1; }
+.keys-mode #floating .clock { grid-column:1; grid-row:2/4; }
+.keys-mode #floating .tone { flex-direction:row; align-items:center; }
+.keys-mode #floating .tempo { align-self:start; }
+.keys-mode #floating .case { margin:28px auto; }
+.keys-mode #guide .controls { min-height:34px; }
+.keys-mode #guide .guide-heading { min-height:34px; line-height:1; }
+.keys-mode #rail { position:relative; }

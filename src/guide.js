@@ -1,3 +1,4 @@
+import { spaceMeasures } from "./spacing.js";
 const labels = ["ド", "ド♯", "レ", "レ♯", "ミ", "ファ", "ファ♯", "ソ", "ソ♯", "ラ", "ラ♯", "シ"];
 const blackKeys = new Set([1, 3, 6, 8, 10]);
 
@@ -8,14 +9,14 @@ export class KeyboardGuide {
     this.keys = new Map();
   }
 
-  draw(first, octaves = 2) {
+  draw(first) {
     this.first = first;
     this.keys.clear();
     this.attacks = new Map();
     this.keyboard.replaceChildren();
-    this.keyboard.style.setProperty("--white", `calc(100% / ${octaves * 7 + 1})`);
+    this.keyboard.style.setProperty("--white", "calc(100% / 19)");
     let whiteIndex = 0;
-    for (let pitch = first; pitch <= first + octaves * 12; pitch++) {
+    for (let pitch = first; pitch <= first + 31; pitch++) {
       const black = blackKeys.has(pitch % 12);
       const key = document.createElement("span");
       key.className = black ? "key black" : "key white";
@@ -37,8 +38,8 @@ export class KeyboardGuide {
       if (note.time + note.duration > time) sounding.set(note.midi, note.time);
     }
     const pitches = [...sounding.keys()].sort((a, b) => a - b);
-    if (this.first === undefined || pitches.some(pitch => pitch < this.first || pitch > this.first + 24)) {
-      this.draw(Math.floor((pitches[0] ?? 60) / 12) * 12);
+    if (this.first === undefined || pitches.some(pitch => pitch < this.first || pitch > this.first + 31)) {
+      this.draw(53 + 12 * Math.floor(((pitches[0] ?? 60) - 53) / 12));
     }
     for (const [pitch, key] of this.keys) {
       key.classList.toggle("lit", sounding.has(pitch));
@@ -52,17 +53,20 @@ export class KeyboardGuide {
       }
     }
     this.attacks = sounding;
-    const text = pitches.map(pitch => labels[pitch % 12]).join("・") || "—";
+    const text = this.flat && pitches.length === 1
+      ? this.flat.replace("♭", "\n♭")
+      : pitches.map(pitch => labels[pitch % 12].replace("♯", "\n♯")).join("・") || "—";
     if (this.solfege.value !== text) this.solfege.value = text;
   }
 }
 
 export class SheetPlayhead {
-  constructor(sheet, timemap) {
+  constructor(sheet, timemap, duration, performanceTime) {
     this.sheet = sheet;
     this.horizontal = document.body.classList.contains("keys-mode");
     sheet.style.transform = "";
     sheet.style.width = "";
+    this.spacing = this.horizontal && spaceMeasures(sheet, timemap, duration, performanceTime);
     this.lines = [...sheet.querySelectorAll(".system")];
     this.bar = document.createElement("div");
     this.bar.className = "playhead";
@@ -97,7 +101,9 @@ export class SheetPlayhead {
         for (const measure of system.querySelectorAll(".measure")) {
           const button = this.buttons.get(measure);
           if (!button) continue;
-          const left = measure.getBoundingClientRect().left - origin.left;
+          const left = this.spacing
+            ? this.spacing.offset(measure.id) * origin.width / this.spacing.width
+            : measure.getBoundingClientRect().left - origin.left;
           button.style.left = Math.max(0, left) + "px";
           button.style.top = top + "px";
         }
@@ -107,7 +113,7 @@ export class SheetPlayhead {
 
   reveal() {
     if (this.horizontal) {
-      this.sheet.parentElement.parentElement.scrollIntoView({ block: "nearest" });
+      this.sheet.closest(".stage").scrollIntoView({ block: "start" });
       return;
     }
     if (!this.system) return;
@@ -141,11 +147,13 @@ export class SheetPlayhead {
     const progress = to && to.time > from.time
       ? Math.max(0, Math.min(1, (time - from.time) / (to.time - from.time)))
       : 0;
-    const x = left + (Math.max(left, right) - left) * progress - sheet.left;
+    const x = this.spacing
+      ? this.spacing.position(time) * sheet.width / this.spacing.width
+      : left + (Math.max(left, right) - left) * progress - sheet.left;
     this.bar.style.left = x + "px";
     if (this.horizontal) {
       const focus = this.sheet.parentElement.clientWidth * 0.24;
-      this.sheet.style.transform = `translate3d(${Math.min(0, focus - x)}px,0,0)`;
+      this.sheet.style.transform = `translate3d(${focus - x}px,0,0)`;
     }
     this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
     this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
