@@ -23,6 +23,18 @@
             <button id="play" class="play" type="button">▶ 再生</button>
             <button id="reset" type="button">最初へ</button>
             <label>1段 <select id="bars"><option value="2">2小節</option><option value="3">3小節</option><option value="4">4小節</option></select></label>
+            <label id="practice-section" hidden>練習位置
+              <select id="section">
+                <option value="0">前奏（4小節休み）</option>
+                <option value="16">最初の音</option>
+                <option value="32">A（3小節休み）</option>
+                <option value="47">A の入り</option>
+                <option value="64">B</option><option value="96">C</option>
+                <option value="124">1番かっこ</option><option value="128">D</option>
+                <option value="160">B（2回目）</option><option value="192">C（2回目）</option>
+                <option value="220">2番かっこ</option><option value="238">E</option>
+              </select>
+            </label>
             <label id="backing"><input id="ensemble" type="checkbox" checked> 伴奏</label>
             <label class="speed">速度 <select id="speed"><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="1" selected>100%</option><option value="1.2">120%</option></select></label>
           </div>

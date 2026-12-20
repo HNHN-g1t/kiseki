@@ -22,6 +22,8 @@ const ui = Object.fromEntries(
     .map(id => [id, byId(id)])
 );
 const repertoire = [
+  { id: "kiseki-upper", name: "キセキ（上パート）", detail: "課題曲 · GReeeeN／山下国俊 編曲 · ト長調", assignment: true },
+  { id: "kiseki-lower", name: "キセキ（下パート）", detail: "課題曲 · GReeeeN／山下国俊 編曲 · ト長調", assignment: true },
   {"id": "scale", "name": "ドレミの指づかい", "detail": "右手の基礎練習"},
   {"id": "birthday", "name": "ハッピーバースデー", "detail": "3拍子"},
   {"id": "farewell", "name": "今日の日はさようなら", "detail": "練習用の抜粋"},
@@ -59,11 +61,26 @@ const timeLabel = seconds => {
   return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 };
 
+// The printed shuffle mark divides each eighth note in a 2:1 ratio.
+function shuffleTime(time, inverse = false) {
+  const eighth = 30 / 92;
+  const pair = Math.floor(time / eighth);
+  const phase = time / eighth - pair;
+  const from = inverse ? 2 / 3 : 0.5;
+  const to = inverse ? 0.5 : 2 / 3;
+  const shifted = phase < from ? phase * to / from : to + (phase - from) * (1 - to) / (1 - from);
+  return (pair + shifted) * eighth;
+}
+
+function scorePosition() {
+  return byId("practice-section").hidden ? player.position : shuffleTime(player.position, true);
+}
+
 function updatePlayer() {
   ui.play.textContent = player.playing ? "Ⅱ 一時停止" : "▶ 再生";
   ui.seek.value = player.position;
   ui.elapsed.textContent = timeLabel(player.position);
-  playhead?.update(player.position, player.playing);
+  playhead?.update(scorePosition(), player.playing);
   const beat = player.beats?.findLastIndex(time => time <= player.position) ?? -1;
   if (beat >= 0) {
     const length = (player.beats[beat + 1] ?? player.duration) - player.beats[beat];
@@ -71,13 +88,18 @@ function updatePlayer() {
     const angle = player.playing ? 26 * Math.cos(Math.PI * phase) : 0;
     byId("arm").style.transform = `rotate(${angle}deg)`;
   }
+  if (!byId("practice-section").hidden && beat >= 0) {
+    const section = byId("section");
+    const index = [...section.options].findLastIndex(option => Number(option.value) <= beat);
+    if (section.selectedIndex !== index) section.selectedIndex = index;
+  }
   const time = Math.floor(player.position * 24);
   if (ui.player.hidden || !engine || time === highlightedTime) return;
   highlightedTime = time;
   keyboard.update(player.notes, player.position);
   if (selected === "scale") updateHand(player.notes, player.position);
   for (const node of active) node.classList.remove("playing");
-  const notes = engine.getElementsAtTime(Math.round(player.position * 1000)).notes;
+  const notes = engine.getElementsAtTime(Math.round(scorePosition() * 1000)).notes;
   active = (notes ?? []).map(id => document.getElementById(id)).filter(node => ui.sheet.contains(node));
   for (const node of active) node.classList.add("playing");
 }
@@ -222,7 +244,11 @@ async function readScore(score) {
     for (let tick = 0; tick < midi.durationTicks; tick += midi.header.ppq) {
       beats.push(midi.header.ticksToSeconds(tick));
     }
-    return { toolkit, source, pages, notes, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
+    const performance = score.assignment ? notes.map(note => {
+      const time = shuffleTime(note.time);
+      return { midi: note.midi, velocity: note.velocity, time, duration: shuffleTime(note.time + note.duration) - time };
+    }) : notes;
+    return { toolkit, source, pages, notes: performance, beats, duration: midi.duration, timemap: toolkit.renderToTimemap({ includeMeasures: true }) };
   } catch (error) {
     toolkit.destroy();
     throw error;
@@ -254,7 +280,7 @@ async function showScore(score, prepared, message = "") {
   ui.message.textContent = message;
   ui.title.textContent = score.name;
   ui.format.textContent = !score.file ? "メロディオン" : score.type === "pdf" ? "PDF" : imageTypes[score.type] ? "写真" : "MusicXML";
-  ui["piece-detail"].textContent = score.detail ? score.detail + (score.id === "castle" ? "" : " · ハ長調") : "";
+  ui["piece-detail"].textContent = score.detail ? score.detail + (score.assignment || score.id === "castle" ? "" : " · ハ長調") : "";
   renderLibrary();
   sheetMessage("楽譜を読み込み中…");
 
@@ -282,6 +308,8 @@ async function showScore(score, prepared, message = "") {
       ui["open-pdf"].hidden = false;
       return;
     }
+    byId("practice-section").hidden = !score.assignment;
+    byId("section").value = "0";
     engine = data.toolkit;
     layoutSource = data.source;
     baseTempo = Math.round(60 / (data.beats[1] || 0.5));
@@ -386,6 +414,11 @@ byId("bars").onchange = () => {
   highlightedTime = -1;
   updatePlayer();
 };
+byId("section").onchange = event => {
+  ui.repeat.checked = false;
+  player.seek(player.beats[Number(event.target.value)] + 0.002);
+  playhead?.reveal();
+};
 ui.reset.onclick = () => player.seek(player.getLoop()?.start ?? 0);
 ui.seek.oninput = () => player.seek(Number(ui.seek.value));
 ui.speed.onchange = () => {
@@ -394,7 +427,7 @@ ui.speed.onchange = () => {
   player.seek(player.position);
 };
 ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.checked);
-window.addEventListener("resize", () => playhead?.update(player.position, false));
+window.addEventListener("resize", () => playhead?.update(scorePosition(), false));
 ui.repeat.onchange = () => player.seek(player.position);
 ui.start.onclick = () => setBound("start");
 ui.end.onclick = () => setBound("end");
