@@ -59,7 +59,7 @@ export class ScorePlayer {
 
   restart() {
     this.stopVoices();
-    const loop = this.getLoop();
+    const loop = this.getRange();
     this.limit = loop?.end ?? this.duration;
     if (this.position >= this.limit || (loop && this.position < loop.start)) this.position = loop?.start ?? 0;
     const start = this.position;

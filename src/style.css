@@ -214,3 +214,48 @@ footer a { color: inherit; }
   .lesson #cue { font-size:12px; }
   .brand { font-size:16px; letter-spacing:.04em; }
 }
+
+/* Full-width practice and library views */
+.layout { display:block; margin-top:0; }
+nav { display:flex; gap:5px; padding:6px 0; }
+nav button, .controls button, .controls select {
+  border:1px solid var(--border); border-radius:9px;
+  background:var(--paper); min-height:34px; padding:4px 10px;
+}
+nav button { font-size:13px; min-width:88px; }
+nav button[aria-pressed=true], .controls .play { background:#805485; color:white; }
+.library { padding:14px; }
+.library ul { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr)); gap:6px; }
+.library .track { white-space:normal; min-height:44px; }
+.library .library-note { display:block; }
+.guide { grid-template-columns:60px 40px minmax(0,1fr); }
+.controls, .tempo { display:flex; align-items:center; gap:6px; font-size:13px; }
+.controls { grid-column:1/-1; flex-wrap:wrap; }
+.controls button:disabled { opacity:.5; }
+.controls output { font-variant-numeric:tabular-nums; }
+.controls .play { min-width:90px; }
+.tempo { margin-left:auto; flex:1; max-width:410px; min-width:min(280px,100%); }
+.tempo label { white-space:nowrap; min-width:62px; }
+.tempo button { white-space:nowrap; }
+.tempo input { flex:1; }
+.keyboard { height:124px; }
+.lesson .keyboard { height:180px; }
+.sheet > svg { max-width:min(100%, 130vh); }
+@media(max-width:680px) {
+  .guide { grid-template-columns:54px minmax(0,1fr); }
+  .clock { grid-column:1; grid-row:2; }
+  .guide-heading { grid-column:1; grid-row:3; }
+  .keyboard, .lesson .keyboard { grid-column:2; grid-row:2/4; }
+  .keyboard { height:96px; }
+  .controls { gap:4px; font-size:12px; }
+  .controls button, .controls select { padding-inline:6px; }
+  .controls .play { min-width:76px; }
+  .tempo { max-width:none; font-size:12px; }
+  #practice-section { display:flex; align-items:center; gap:6px; }
+  .lesson #hand-zone { grid-row:4; }
+}
+.controls label:has(#repeat) { display:flex; align-items:center; white-space:nowrap; }
+@media(max-width:680px) {
+  .controls label:has(#repeat) { margin-left:auto; }
+  .tempo { flex-basis:100%; }
+}

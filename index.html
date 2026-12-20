@@ -9,9 +9,13 @@
 <body>
   <header class="top"><div class="top-content"><div class="brand"><span aria-hidden="true">♫</span> Studio キセキ</div><label class="upload" for="file"><span aria-hidden="true">＋</span> 楽譜を追加</label><input id="file" type="file" accept=".musicxml,.xml,.mxl,.pdf,.jpg,.jpeg,.png,.webp" aria-describedby="formats"><small hidden id="formats">MusicXML / PDF / 写真</small></div></header>
   <main>
+    <nav aria-label="画面切り替え">
+      <button id="practice-tab" aria-pressed="true">演奏</button>
+      <button id="library-tab" aria-pressed="false">楽譜棚</button>
+    </nav>
     <div id="message" role="status" aria-live="polite"></div>
     <div class="layout">
-      <aside class="library" aria-labelledby="library-title">
+      <aside hidden class="library" aria-labelledby="library-title">
         <h2 id="library-title">楽譜棚</h2>
         <ul id="library"></ul>
         <p class="library-note">追加した楽譜はこのブラウザに保存されます。</p>
@@ -20,27 +24,13 @@
         <div class="piece"><div><p id="format"></p><h2 id="title">カノン</h2><p id="piece-detail"></p></div><a id="open-pdf" hidden target="_blank" rel="noopener">PDFを開く ↗</a></div>
         <div id="player" class="player" hidden>
           <div class="transport">
-            <button id="play" class="play" type="button">▶ 再生</button>
             <button id="reset" type="button">最初へ</button>
-            <label>1段 <select id="bars"><option value="2">2小節</option><option value="3">3小節</option><option value="4">4小節</option></select></label>
-            <label id="practice-section" hidden>練習位置
-              <select id="section">
-                <option value="0">前奏（4小節休み）</option>
-                <option value="16">最初の音</option>
-                <option value="32">A（3小節休み）</option>
-                <option value="47">A の入り</option>
-                <option value="64">B</option><option value="96">C</option>
-                <option value="124">1番かっこ</option><option value="128">D</option>
-                <option value="160">B（2回目）</option><option value="192">C（2回目）</option>
-                <option value="220">2番かっこ</option><option value="238">E</option>
-              </select>
-            </label>
+            <label>1段 <select id="bars"><option value="2">2小節</option><option value="3">3小節</option><option selected value="4">4小節</option></select></label>
             <label id="backing"><input id="ensemble" type="checkbox" checked> 伴奏</label>
             <label class="speed">速度 <select id="speed"><option value="0.5">50%</option><option value="0.65">65%</option><option value="0.8">80%</option><option value="1" selected>100%</option><option value="1.2">120%</option></select></label>
           </div>
           <div class="timeline"><span id="elapsed">0:00</span><input id="seek" type="range" min="0" max="0" step="0.01" value="0" aria-label="再生位置"><span id="total">0:00</span></div>
           <div class="loop">
-            <label><input id="repeat" type="checkbox"> 区間リピート</label>
             <button id="start" type="button">開始 <span>0:00</span></button>
             <button id="end" type="button">終了 <span>0:00</span></button>
 
@@ -48,12 +38,25 @@
           </div>
         </div>
         <div id="guide" class="guide" hidden>
+          <div class="controls">
+            <button id="play" class="play" type="button">▶ 再生</button>
+            <button id="previous" aria-label="1小節戻る">−1小節</button>
+            <output id="measure"></output>
+            <button id="next" aria-label="1小節進む">＋1小節</button>
+            <label id="practice-section" hidden>練習パート <select id="section"></select></label>
+            <label><input id="repeat" type="checkbox"> 区間リピート</label>
+            <div class="tempo">
+              <label for="bpm">BPM <output id="tempo-value"></output></label>
+              <button id="slower">−10</button>
+              <input type="range" id="bpm" min="30" max="240" value="88">
+              <button id="faster">＋10</button>
+            </div>
+          </div>
           <div class="clock">
             <button id="metronome" type="button" aria-label="メトロノーム" aria-pressed="false">
               <span class="case" aria-hidden="true"><i id="arm"></i><b>◕‿◕</b></span>
               <span id="sound-state">音 OFF</span>
             </button>
-            <label>BPM<input type="number" id="bpm" min="30" max="240" value="88" inputmode="numeric"></label>
           </div>
           <div class="guide-heading"><output id="solfege" aria-label="いまの音">—</output></div>
           <div id="keyboard" class="keyboard" role="img" aria-label="再生に合わせて光る鍵盤"></div>

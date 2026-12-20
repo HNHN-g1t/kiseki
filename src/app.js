@@ -54,7 +54,77 @@ let highlightedTime = -1;
 const player = new ScorePlayer();
 const bounds = { start: 0, end: 0 };
 player.getLoop = () => ui.repeat.checked ? bounds : null;
+let measures = [];
+const section = byId("section");
+player.getRange = () => ui.repeat.checked || section.value ? bounds : null;
 player.onUpdate = updatePlayer;
+
+function switchTab(library) {
+  if (library) player.pause();
+  document.querySelector(".workspace").hidden = library;
+  document.querySelector(".library").hidden = !library;
+  byId("library-tab").setAttribute("aria-pressed", String(library));
+  byId("practice-tab").setAttribute("aria-pressed", String(!library));
+  if (!library) playhead?.update(scorePosition(), false);
+}
+
+byId("practice-tab").onclick = () => switchTab(false);
+byId("library-tab").onclick = () => switchTab(true);
+
+function setupSections() {
+  section.replaceChildren(new Option("全曲", ""));
+  if (byId("practice-section").hidden) return;
+  const parts = [["前奏",1], ["A",9], ["B",17], ["C",25], ["1番かっこ",32],
+    ["D",33], ["B 再",41], ["C 再",49], ["2番かっこ",56], ["E",61]];
+  function add(label, first, last) {
+    const option = new Option(label, first + "-" + last);
+    option.dataset.start = measures[first - 1];
+    option.dataset.end = measures[last] ?? player.duration;
+    section.add(option);
+  }
+  parts.forEach(([name, first], index) => {
+    const last = (parts[index + 1]?.[1] ?? measures.length + 1) - 1;
+    add(name + " 全体", first, last);
+    if (last - first < 4) return;
+    for (let start = first; start <= last; start += 4) {
+      const end = Math.min(start + 3, last);
+      add(name + " " + start + (start === end ? "" : "〜" + end) + "小節", start, end);
+    }
+  });
+  for (const [label, beat, end] of [["最初の音から",16,32], ["A の入りから",47,64]]) {
+    const option = new Option(label, label);
+    option.dataset.start = player.beats[beat];
+    option.dataset.end = player.beats[end];
+    section.add(option);
+  }
+}
+
+function currentMeasure() {
+  const range = player.getRange();
+  const time = range && player.position === range.end ? range.end - 0.002 : player.position;
+  return Math.max(0, measures.findLastIndex(start => start <= time + 0.0005));
+}
+
+function jump(delta) {
+  const target = measures[currentMeasure() + delta];
+  if (target === undefined) return;
+  seekFreely(target);
+  playhead?.reveal();
+}
+
+function seekFreely(time) {
+  if (player.getRange() && (time < bounds.start || time >= bounds.end)) {
+    section.value = "";
+    ui.repeat.checked = false;
+    bounds.start = 0;
+    bounds.end = player.duration;
+    updateBounds();
+  }
+  player.seek(time);
+}
+
+byId("previous").onclick = () => jump(-1);
+byId("next").onclick = () => jump(1);
 
 const timeLabel = seconds => {
   const whole = Math.floor(seconds);
@@ -88,15 +158,15 @@ function updatePlayer() {
     const angle = player.playing ? 26 * Math.cos(Math.PI * phase) : 0;
     byId("arm").style.transform = `rotate(${angle}deg)`;
   }
-  if (!byId("practice-section").hidden && beat >= 0) {
-    const section = byId("section");
-    const index = [...section.options].findLastIndex(option => Number(option.value) <= beat);
-    if (section.selectedIndex !== index) section.selectedIndex = index;
-  }
+  const measure = currentMeasure();
+  const counter = (measure + 1) + "/" + measures.length;
+  if (byId("measure").value !== counter) byId("measure").value = counter;
+  byId("previous").disabled = measure === 0;
+  byId("next").disabled = measure >= measures.length - 1;
   const time = Math.floor(player.position * 24);
   if (ui.player.hidden || !engine || time === highlightedTime) return;
   highlightedTime = time;
-  keyboard.update(player.notes, player.position);
+  keyboard.update(player.notes, player.position + 0.0001);
   if (selected === "scale") updateHand(player.notes, player.position);
   for (const node of active) node.classList.remove("playing");
   const notes = engine.getElementsAtTime(Math.round(scorePosition() * 1000)).notes;
@@ -262,6 +332,7 @@ function sheetMessage(text) {
 }
 
 async function showScore(score, prepared, message = "") {
+  switchTab(false);
   const request = ++selection;
   ui.player.hidden = true;
   ui.guide.hidden = true;
@@ -309,13 +380,17 @@ async function showScore(score, prepared, message = "") {
       return;
     }
     byId("practice-section").hidden = !score.assignment;
-    byId("section").value = "0";
+    measures = data.timemap.filter(entry => entry.measureOn).map(entry => {
+      const seconds = entry.tstamp / 1000;
+      return data.beats.find(beat => Math.abs(beat - seconds) < 0.001) ?? seconds;
+    });
     engine = data.toolkit;
     layoutSource = data.source;
     baseTempo = Math.round(60 / (data.beats[1] || 0.5));
     ui.speed.value = "1";
     player.speed = 1;
     byId("bpm").value = baseTempo;
+    byId("tempo-value").value = baseTempo;
     const canon = ["canon", "variation"].includes(score.id);
     byId("backing").hidden = !canon;
     player.backing = canon ? canonBacking(data, score.id === "canon") : [];
@@ -333,6 +408,7 @@ async function showScore(score, prepared, message = "") {
     updateBounds();
     ui.player.hidden = !data.duration;
     player.setScore(data.notes, data.duration, data.beats);
+    setupSections();
     if (!data.duration) ui.message.textContent = "この楽譜には再生できる音符がありません。";
   } catch (error) {
     if (request === selection) {
@@ -392,9 +468,16 @@ byId("ensemble").onchange = event => {
   player.ensemble = event.target.checked;
   if (player.playing) player.seek(player.position);
 };
-byId("bpm").onchange = event => {
+for (const [id, delta] of [["slower", -10], ["faster", 10]]) {
+  byId(id).onclick = () => {
+    const slider = byId("bpm");
+    slider.value = Number(slider.value) + delta;
+    slider.dispatchEvent(new Event("input"));
+  };
+}
+byId("bpm").oninput = event => {
   const bpm = Math.min(240, Math.max(30, Math.round(Number(event.target.value) || baseTempo)));
-  event.target.value = bpm;
+  byId("tempo-value").value = bpm;
   player.speed = bpm / baseTempo;
   ui.speed.value = String(player.speed);
   if (!ui.speed.value) {
@@ -414,16 +497,22 @@ byId("bars").onchange = () => {
   highlightedTime = -1;
   updatePlayer();
 };
-byId("section").onchange = event => {
-  ui.repeat.checked = false;
-  player.seek(player.beats[Number(event.target.value)] + 0.002);
+section.onchange = () => {
+  const option = section.selectedOptions[0];
+  bounds.start = Number(option.dataset.start ?? 0);
+  bounds.end = Number(option.dataset.end ?? player.duration);
+  updateBounds();
+  player.seek(bounds.start);
+  highlightedTime = -1;
+  updatePlayer();
   playhead?.reveal();
 };
-ui.reset.onclick = () => player.seek(player.getLoop()?.start ?? 0);
-ui.seek.oninput = () => player.seek(Number(ui.seek.value));
+ui.reset.onclick = () => player.seek(player.getRange()?.start ?? 0);
+ui.seek.oninput = () => seekFreely(Number(ui.seek.value));
 ui.speed.onchange = () => {
   player.speed = Number(ui.speed.value);
   byId("bpm").value = Math.round(baseTempo * player.speed);
+  byId("tempo-value").value = byId("bpm").value;
   player.seek(player.position);
 };
 ui.chords.onchange = () => ui.sheet.classList.toggle("show-chords", ui.chords.checked);
@@ -439,6 +528,7 @@ function setBound(which) {
     ui.message.textContent = "開始と終了の間を0.1秒以上空けてください。";
     return;
   }
+  section.value = "";
   bounds[which] = position;
   ui.message.textContent = "";
   updateBounds();

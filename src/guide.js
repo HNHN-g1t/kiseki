@@ -45,6 +45,7 @@ export class KeyboardGuide {
 export class SheetPlayhead {
   constructor(sheet, timemap) {
     this.sheet = sheet;
+    this.lines = [...sheet.querySelectorAll(".system")];
     this.bar = document.createElement("div");
     this.bar.className = "playhead";
     this.bar.setAttribute("aria-hidden", "true");
@@ -59,7 +60,13 @@ export class SheetPlayhead {
   }
 
   reveal() {
-    this.system?.scrollIntoView({ block: "nearest" });
+    if (!this.system) return;
+    const next = this.lines[this.lines.indexOf(this.system) + 1] ?? this.system;
+    const top = this.system.getBoundingClientRect().top;
+    const margin = document.getElementById("guide").offsetHeight + 10;
+    if (top < margin || next.getBoundingClientRect().bottom > innerHeight - 12) {
+      window.scrollBy(0, top - margin);
+    }
   }
 
   update(time, playing) {
@@ -87,9 +94,8 @@ export class SheetPlayhead {
     this.bar.style.left = `${left + (Math.max(left, right) - left) * progress - sheet.left}px`;
     this.bar.style.top = `${firstStaff.top - sheet.top - 3}px`;
     this.bar.style.height = `${lastStaff.bottom - firstStaff.top + 6}px`;
-    if (playing && this.system && this.system !== from.system && (line.bottom > innerHeight || line.top < 132)) {
-      from.system.scrollIntoView({ block: "nearest" });
-    }
+    const changed = this.system !== from.system;
     this.system = from.system;
+    if (playing && changed) this.reveal();
   }
 }
